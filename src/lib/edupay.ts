@@ -6,6 +6,8 @@ export interface EdupayInstallment {
   dueDate: string;
   academicYear?: { id: number; label: string };
   enrollmentCourse?: string;
+  isEnrollmentFee?: boolean;
+  paymentBlock?: string;
   concept?: string;
   status: EdupayInstallmentStatus;
   amount: number;
@@ -20,6 +22,15 @@ export interface EdupayStudent {
   course: string;
   accountNumber: string;
   installments: EdupayInstallment[];
+  enrollment2027?: Enrollment2027;
+}
+
+export interface Enrollment2027 {
+  id: number;
+  course: string;
+  returning: boolean;
+  priorBalance: number;
+  nationalIdType: string;
 }
 
 export interface EdupayStatementResponse {
@@ -211,6 +222,7 @@ type EdupayRawStatementResponse = {
     id: number;
     rut: string;
     name: string;
+    enrollment2027?: Enrollment2027;
     course: {
       id: number;
       name: string;
@@ -221,6 +233,7 @@ type EdupayRawStatementResponse = {
       dueDate?: string | null;
       academicYear?: EdupayInstallment["academicYear"] | null;
       enrollmentCourse?: string | null;
+      isEnrollmentFee?: boolean;
       concept?: { name: string | null } | null;
       amount: number;
       paidAmount: number;
@@ -422,12 +435,14 @@ export function getGuardianStatement(
       name: student.name,
       course: student.course?.name ?? "Curso por asignar",
       accountNumber: student.rut,
+      enrollment2027: student.enrollment2027,
       installments: student.installments.map((installment) => ({
         id: installment.id,
         month: formatInstallmentMonth(installment.month),
         dueDate: installment.dueDate ?? `${installment.month}-10`,
         academicYear: installment.academicYear ?? undefined,
         enrollmentCourse: installment.enrollmentCourse ?? undefined,
+        isEnrollmentFee: installment.isEnrollmentFee === true,
         concept: installment.concept?.name ?? undefined,
         status:
           installment.status === "PENDIENTE"

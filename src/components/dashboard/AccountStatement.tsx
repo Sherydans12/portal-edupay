@@ -1,5 +1,8 @@
 "use client";
 
+import Link from "next/link";
+import { requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+
 import {
   CheckCircle,
   CheckCircle2,
@@ -232,6 +235,7 @@ function StudentStatementCard({
     (installment) => installment.status !== "PAGADO",
   );
   const studentDebt = getDebt(student.installments);
+  const enrollment = student.enrollment2027;
 
   return (
     <article className="mb-6 overflow-hidden rounded-[14px] border border-slate-200 bg-white transition-shadow hover:shadow-[0_18px_38px_rgba(20,34,76,0.06)]">
@@ -255,13 +259,30 @@ function StudentStatementCard({
         </span>
       </header>
 
+      {enrollment && requiresFirstGradeDocuments(student) && (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 text-sm">
+          <p className="font-bold">Ingreso a 1.º básico 2027</p>
+          <Link className="font-bold text-tenant-primary underline" href={`/inscripcion-2027/${enrollment.id}`}>
+            Revisar ficha y documentos
+          </Link>
+        </div>
+      )}
+      {enrollment?.returning && enrollment.priorBalance > 0
+        && student.installments.some((fee) => fee.paymentBlock === "Saldo 2026 pendiente") && (
+        <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-semibold">
+          Para pagar la matrícula 2027, regulariza el saldo 2026 de {formatCurrency(enrollment.priorBalance)}.
+        </p>
+      )}
+
       {student.installments.length === 0 || payableInstallments.length === 0 ? (
         <div className="flex items-center gap-3 px-5 py-8">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
             <CheckCircle className="h-6 w-6" aria-hidden />
           </div>
           <p className="text-sm font-semibold text-slate-700 sm:text-base">
-            ¡Todo al día! No hay deudas pendientes para este alumno
+            {student.installments.length === 0 && enrollment && requiresFirstGradeDocuments(student)
+              ? "El cargo de matrícula aparecerá cuando el colegio lo emita."
+              : "¡Todo al día! No hay deudas pendientes para este alumno"}
           </p>
         </div>
       ) : (
@@ -328,7 +349,9 @@ function InstallmentRow({
         {formatDate(installment.dueDate)}
       </span>
       <span className="hidden xl:block">
-        <StatusBadge status={installment.status} />
+        {installment.paymentBlock ? (
+          <span className="text-sm font-semibold text-amber-900">{installment.paymentBlock}</span>
+        ) : <StatusBadge status={installment.status} />}
       </span>
       <span className="hidden text-left text-base font-black text-slate-950 xl:block xl:text-right">
         {formatCurrency(installment.amount)}
@@ -348,9 +371,12 @@ function InstallmentRow({
               <span className="min-w-0 font-black text-slate-950">
                 {installment.concept ?? "Cuota escolar"}
               </span>
-              <StatusBadge status={installment.status} />
+              {!installment.paymentBlock && <StatusBadge status={installment.status} />}
             </span>
             {installment.academicYear ? <span className="mt-1 block text-xs text-slate-600">Año académico {installment.academicYear.label}</span> : null}
+            {installment.paymentBlock && (
+              <span className="mt-1 block text-sm font-semibold text-amber-900">{installment.paymentBlock}</span>
+            )}
             <span className="mt-3 grid grid-cols-2 gap-3 text-sm">
               <span>
                 <span className="block text-xs font-bold uppercase tracking-[0.1em] text-slate-400">
@@ -396,7 +422,7 @@ function InstallmentCheckbox({
       type="checkbox"
       aria-label={`Seleccionar ${installment.concept ?? "cuota escolar"} ${installment.academicYear?.label ?? installment.month}`}
       checked={isSelected}
-      disabled={isPaid || isCreatingTransaction}
+      disabled={isPaid || Boolean(installment.paymentBlock) || isCreatingTransaction}
       onChange={() => onToggleInstallment(installment)}
       className={`${mobile ? "mt-1" : ""} h-5 w-5 rounded border-slate-300 text-tenant-primary accent-tenant-primary disabled:cursor-not-allowed`}
     />

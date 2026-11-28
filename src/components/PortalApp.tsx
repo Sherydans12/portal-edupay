@@ -50,7 +50,12 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
     guardian.students[0]?.id ?? "",
   );
   const [selectedCuotas, setSelectedCuotas] = useState<number[]>([]);
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState("");
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState(() =>
+    searchParams.get("year") === "2027"
+      ? String(statement?.students.flatMap(({ installments }) => installments)
+          .find(({ academicYear }) => academicYear?.label === "2027")?.academicYear?.id ?? "")
+      : "",
+  );
   const [checkoutConflict, setCheckoutConflict] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
   const [isCreatingTransaction, setIsCreatingTransaction] = useState(false);
@@ -109,7 +114,7 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
   }
 
   function toggleInstallment(installment: Installment) {
-    if (installment.status === "PAGADO" || isCreatingTransaction || isRefreshing) {
+    if (installment.status === "PAGADO" || installment.paymentBlock || isCreatingTransaction || isRefreshing) {
       return;
     }
 
