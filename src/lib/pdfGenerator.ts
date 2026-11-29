@@ -69,7 +69,7 @@ function createDocumentId(
   return `CC-${datePart}-${String(checksum).padStart(5, "0")}`;
 }
 
-async function getInstitutionLogoDataUrl() {
+export async function getInstitutionLogoDataUrl() {
   if (!logoDataUrlPromise) {
     logoDataUrlPromise = fetch(logoPath)
       .then((response) => {
@@ -87,13 +87,17 @@ async function getInstitutionLogoDataUrl() {
               reject(new Error("No se pudo preparar el logo institucional."));
             reader.readAsDataURL(blob);
           }),
-      );
+      )
+      .catch((error: unknown) => {
+        logoDataUrlPromise = null;
+        throw error;
+      });
   }
 
   return logoDataUrlPromise;
 }
 
-function addInstitutionalHeader(
+export function addInstitutionalHeader(
   doc: jsPDF,
   logoDataUrl: string,
   documentType: string,
@@ -121,7 +125,7 @@ function addInstitutionalHeader(
   doc.rect(0, 38, 210, 2, "F");
 }
 
-function addDocumentFooter(doc: jsPDF, documentId: string) {
+export function addDocumentFooter(doc: jsPDF, documentId: string) {
   const pageCount = doc.getNumberOfPages();
 
   for (let page = 1; page <= pageCount; page += 1) {

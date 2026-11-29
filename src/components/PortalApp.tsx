@@ -15,6 +15,7 @@ import { PaymentHistory } from "@/components/dashboard/PaymentHistory";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { WebpayRedirectForm } from "@/components/payments/WebpayRedirectForm";
 import type { EdupayStatementResponse } from "@/lib/edupay";
+import { requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
 import type {
   Guardian,
   Installment,
@@ -83,9 +84,10 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
         const installments = student.installments.filter(
           (installment) => String(installment.academicYear?.id) === visibleAcademicYear,
         );
-        return installments.length ? [{
+        const needsCard = academicYears.get(Number(visibleAcademicYear)) === "2027" && requiresFirstGradeDocuments(student);
+        return installments.length || needsCard ? [{
           ...student,
-          course: installments[0].enrollmentCourse ?? student.course,
+          course: installments[0]?.enrollmentCourse ?? student.enrollment2027?.course ?? student.course,
           installments,
         }] : [];
       })

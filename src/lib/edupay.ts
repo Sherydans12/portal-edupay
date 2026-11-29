@@ -23,6 +23,7 @@ export interface EdupayStudent {
   accountNumber: string;
   installments: EdupayInstallment[];
   enrollment2027?: Enrollment2027;
+  enrollmentDocumentsComplete?: boolean;
 }
 
 export interface Enrollment2027 {

@@ -14,6 +14,22 @@ export const emptyProgress: DocumentProgress = {
   authorizations: false,
 };
 
+export function enrollmentDocumentsReady(progress: DocumentProgress | undefined) {
+  return Boolean(progress?.form && progress.contract && progress.authorizations);
+}
+
+export type EnrollmentPaymentState = "awaiting-charge" | "available" | "paid";
+
+export function enrollmentPaymentState(student: EdupayStudent): EnrollmentPaymentState {
+  const fees = student.installments.filter(is2027EnrollmentFee);
+  if (!fees.length) return "awaiting-charge";
+  return fees.every(({ status }) => status === "PAGADO") ? "paid" : "available";
+}
+
+export function enrollmentAccountUrl(enrollmentId: number) {
+  return `/?year=2027#matricula-${enrollmentId}`;
+}
+
 export function requiresFirstGradeDocuments(student: EdupayStudent) {
   const enrollment = student.enrollment2027;
   if (!enrollment || enrollment.returning || typeof enrollment.course !== "string") return false;
@@ -45,7 +61,7 @@ export function enrollmentPaymentBlock(
   }
   if (enrollment.priorBalance > 0) return "Saldo 2026 pendiente";
   if (requiresFirstGradeDocuments(student)
-      && !(progress?.form && progress.contract && progress.authorizations)) {
+      && !enrollmentDocumentsReady(progress)) {
     return "Completa los documentos de 1.º básico";
   }
   return null;

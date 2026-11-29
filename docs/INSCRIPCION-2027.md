@@ -2,6 +2,13 @@
 
 El apoderado se registra en el Portal con su RUT ya vinculado al alumno en BL-002. **Ingreso a 1.º básico 2027** aparece para matrículas activas en ese nivel sin historial de matrícula 2026. El estado de cuenta sigue mostrando el cargo pendiente de pago. Para renovaciones, BL-002 informa por alumno el saldo de los cargos vigentes asociados a 2026, incluso los que todavía no vencen. Webpay revalida ese dato al crear la orden de matrícula 2027.
 
+## Paso a paso para los apoderados
+
+1. En el estado de cuenta, abre **Continuar inscripción** en la tarjeta del estudiante, incluso si el colegio todavía no ha publicado el cargo.
+2. Completa los datos del estudiante y sus contactos. Marca las respuestas de salud y toca **Preparar y descargar ficha**. La ficha se descarga como PDF con un espacio de firma. Los datos siguen disponibles mientras la pestaña esté abierta.
+3. En **Documentos**, descarga el contrato y las autorizaciones. Usa la lista para verificar que empezaste las tres descargas y guarda los archivos en el dispositivo.
+4. Toca **Continuar al pago**. Si el cargo ya está publicado, vuelve a la matrícula 2027 y selecciónala para pagar con Webpay. Completa y firma en papel los documentos que debes llevar al colegio.
+
 ## Documentos
 
 | Descarga | Contenido |

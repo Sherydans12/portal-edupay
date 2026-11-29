@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { administrativeGroups, validateAdministrativeForm } from "./enrollment-form-2027";
-import { enrollmentPaymentBlock, requiresFirstGradeDocuments } from "./enrollment-2027";
+import { enrollmentPaymentBlock, enrollmentPaymentState, requiresFirstGradeDocuments } from "./enrollment-2027";
 import type { EdupayInstallment, EdupayStudent } from "./edupay";
 
 const fee: EdupayInstallment = {
@@ -32,6 +32,13 @@ test("blocks a renewal while any 2026 charge is outstanding and keeps prior-year
 
 test("retains the 2027 fence if BL-002 enrollment data is unavailable", () => {
   assert.match(enrollmentPaymentBlock({ ...newStudent, enrollment2027: undefined }, fee, undefined) ?? "", /confirmación/);
+});
+
+test("distinguishes a 2027 charge from preparation before emission or payment already recorded", () => {
+  const previousYearFee = { ...fee, academicYear: { id: 2026, label: "2026" } };
+  assert.equal(enrollmentPaymentState({ ...newStudent, installments: [previousYearFee] }), "awaiting-charge");
+  assert.equal(enrollmentPaymentState(newStudent), "available");
+  assert.equal(enrollmentPaymentState({ ...newStudent, installments: [{ ...fee, status: "PAGADO" }] }), "paid");
 });
 
 test("accepts administrative data and rejects clinical fields in the submitted payload", () => {

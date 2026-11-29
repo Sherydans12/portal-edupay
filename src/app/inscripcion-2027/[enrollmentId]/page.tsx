@@ -3,7 +3,7 @@ import { notFound, redirect } from "next/navigation";
 import { EnrollmentDocumentsForm } from "@/components/documents/EnrollmentDocumentsForm";
 import { authOptions } from "@/lib/auth";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
-import { emptyProgress, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { emptyProgress, enrollmentAccountUrl, enrollmentPaymentState, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
 import { loadDocumentProgress } from "@/lib/enrollment-2027.server";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +31,8 @@ export default async function FirstGradeEnrollment({
     idType={student.enrollment2027.nationalIdType}
     guardianName={statement.guardian.name}
     guardianRut={statement.guardian.rut}
+    paymentState={enrollmentPaymentState(student)}
+    accountUrl={enrollmentAccountUrl(enrollmentId)}
     progress={progress.get(enrollmentId) ?? emptyProgress}
   />;
 }

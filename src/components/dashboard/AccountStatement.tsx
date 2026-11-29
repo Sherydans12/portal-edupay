@@ -1,9 +1,10 @@
 "use client";
 
 import Link from "next/link";
-import { requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { enrollmentPaymentState, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
 
 import {
+  ArrowRight,
   CheckCircle,
   CheckCircle2,
   CircleAlert,
@@ -130,6 +131,9 @@ export function AccountStatement({
   const totalDebt = getDebt(allInstallments);
   const pendingCount = allInstallments.filter(({ status, amount }) => status !== "PAGADO" && amount > 0).length;
   const yearLabel = academicYears.find(([id]) => String(id) === selectedAcademicYear)?.[1];
+  const priorYear = academicYears.find(([, label]) => label === "2026");
+  const showEnrollment2027 = !yearLabel || yearLabel === "2027";
+  const showCards = pendingCount > 0 || (showEnrollment2027 && statement.students.some(requiresFirstGradeDocuments));
   const hasMultipleStudents = statement.students.length > 1;
   const accountTitle =
     statement.students.length === 1
@@ -192,15 +196,17 @@ export function AccountStatement({
       <div>
         {statement.students.length === 0 ? (
           <EmptyStudents />
-        ) : allInstallments.length === 0 ? (
+        ) : !showCards && allInstallments.length === 0 ? (
           <p className="rounded-xl border border-slate-200 bg-white p-5 text-sm text-slate-700">El colegio aún no ha publicado cuotas para esta cuenta.</p>
-        ) : pendingCount === 0 ? (
+        ) : !showCards ? (
           <EmptyDebtState yearLabel={yearLabel} onShowPaymentHistory={onShowPaymentHistory} />
         ) : (
           statement.students.map((student) => (
             <StudentStatementCard
               key={student.id}
               student={student}
+              showEnrollment2027={showEnrollment2027}
+              onShowPriorYear={priorYear ? () => onSelectAcademicYear(String(priorYear[0])) : undefined}
               selectedCuotas={selectedCuotas}
               isCreatingTransaction={isCreatingTransaction || checkoutConflict}
               onToggleInstallment={onToggleInstallment}
@@ -222,11 +228,15 @@ export function AccountStatement({
 
 function StudentStatementCard({
   student,
+  showEnrollment2027,
+  onShowPriorYear,
   selectedCuotas,
   isCreatingTransaction,
   onToggleInstallment,
 }: {
   student: Student;
+  showEnrollment2027: boolean;
+  onShowPriorYear?: () => void;
   selectedCuotas: number[];
   isCreatingTransaction: boolean;
   onToggleInstallment: (installment: Installment) => void;
@@ -236,9 +246,12 @@ function StudentStatementCard({
   );
   const studentDebt = getDebt(student.installments);
   const enrollment = student.enrollment2027;
+  const firstGrade = showEnrollment2027 && requiresFirstGradeDocuments(student);
+  const payment = enrollmentPaymentState(student);
 
   return (
-    <article className="mb-6 overflow-hidden rounded-[14px] border border-slate-200 bg-white transition-shadow hover:shadow-[0_18px_38px_rgba(20,34,76,0.06)]">
+    <article id={showEnrollment2027 && enrollment ? `matricula-${enrollment.id}` : undefined}
+      className="mb-6 scroll-mt-24 overflow-hidden rounded-[14px] border border-slate-200 bg-white transition-shadow hover:shadow-[0_18px_38px_rgba(20,34,76,0.06)]">
       <header className="flex flex-col gap-3 border-b border-slate-200 bg-[#fbfcff] p-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4 sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
           <StudentIcon />
@@ -259,19 +272,30 @@ function StudentStatementCard({
         </span>
       </header>
 
-      {enrollment && requiresFirstGradeDocuments(student) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-5 py-3 text-sm">
-          <p className="font-bold">Ingreso a 1.º básico 2027</p>
-          <Link className="font-bold text-tenant-primary underline" href={`/inscripcion-2027/${enrollment.id}`}>
-            Revisar ficha y documentos
+      {enrollment && firstGrade && (
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 text-sm">
+          <div className="space-y-1">
+            <p className="font-extrabold text-tenant-primary">Ingreso a 1.º básico 2027</p>
+            <p className="text-slate-700">
+              {payment === "paid" ? "Matrícula pagada. Puedes volver a los documentos."
+                : student.enrollmentDocumentsComplete ? "Documentos listos."
+                  : "Completa la ficha y descarga los documentos para continuar al pago."}
+            </p>
+          </div>
+          <Link className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-tenant-primary px-3 py-2 font-bold text-white hover:bg-tenant-primary/90"
+            href={`/inscripcion-2027/${enrollment.id}`}>
+            {student.enrollmentDocumentsComplete ? "Ver documentos" : "Continuar inscripción"} <ArrowRight aria-hidden size={16} />
           </Link>
         </div>
       )}
       {enrollment?.returning && enrollment.priorBalance > 0
         && student.installments.some((fee) => fee.paymentBlock === "Saldo 2026 pendiente") && (
-        <p className="border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm font-semibold">
-          Para pagar la matrícula 2027, regulariza el saldo 2026 de {formatCurrency(enrollment.priorBalance)}.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-amber-200 bg-amber-50 px-5 py-3 text-sm">
+          <p className="font-semibold text-amber-950">
+            Para pagar la matrícula 2027, regulariza el saldo 2026 de {formatCurrency(enrollment.priorBalance)}.
+          </p>
+          {onShowPriorYear && <button type="button" className="min-h-11 font-bold text-tenant-primary underline" onClick={onShowPriorYear}>Ver cuotas de 2026</button>}
+        </div>
       )}
 
       {student.installments.length === 0 || payableInstallments.length === 0 ? (
@@ -280,8 +304,9 @@ function StudentStatementCard({
             <CheckCircle className="h-6 w-6" aria-hidden />
           </div>
           <p className="text-sm font-semibold text-slate-700 sm:text-base">
-            {student.installments.length === 0 && enrollment && requiresFirstGradeDocuments(student)
+            {firstGrade && payment === "awaiting-charge"
               ? "El cargo de matrícula aparecerá cuando el colegio lo emita."
+              : firstGrade && payment === "paid" ? "Matrícula 2027 pagada."
               : "¡Todo al día! No hay deudas pendientes para este alumno"}
           </p>
         </div>

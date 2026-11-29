@@ -1,5 +1,4 @@
-import { readFile } from "node:fs/promises";
-import { isAbsolute, join } from "node:path";
+import { isAbsolute, sep } from "node:path";
 import prisma from "./prisma";
 import { documentsVersion, type DocumentProgress } from "./enrollment-2027";
 
@@ -55,7 +54,9 @@ export const printDocuments = {
 export async function readPrintDocument(name: keyof typeof printDocuments) {
   const dir = process.env.ENROLLMENT_2027_DOCUMENT_DIR;
   if (!dir || !isAbsolute(dir)) throw new Error("Missing enrollment documents");
-  const buffer = await readFile(join(dir, printDocuments[name]));
+  // Resolve the private mount through Node at runtime, outside the build trace.
+  const fs = process.getBuiltinModule("node:fs/promises");
+  const buffer = await fs.readFile(`${dir}${sep}${printDocuments[name]}`);
   if (buffer.subarray(0, 5).toString() !== "%PDF-") throw new Error("Invalid PDF");
   return new Uint8Array(buffer);
 }
