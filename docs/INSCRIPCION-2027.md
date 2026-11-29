@@ -22,7 +22,7 @@ El Portal conserva por matrícula, cuenta y versión las marcas de preparación 
 ## Activación
 
 1. Publica el contrato actualizado del estado de cuenta de BL-002. Comprueba que la matrícula 2027 esté activa en la proyección, vinculada al alumno y al apoderado y que su cargo pertenezca al año correcto.
-2. Aplica en la base del Portal la migración `20261128170000_enrollment_documents_2027` y monta una carpeta privada de solo lectura. Configura `ENROLLMENT_2027_DOCUMENT_DIR` con la ruta absoluta dentro del contenedor. Coloca ahí `Contrato 2027.pdf` y `Autorizaciones y acta 2027.pdf`.
+2. Antes de desplegar, coloca `Contrato 2027.pdf` y `Autorizaciones y acta 2027.pdf` en `/var/lib/edupay/portal/matricula-2027` en el servidor del Portal. Da acceso de lectura al usuario del contenedor, UID y GID `1001`. `docker-compose.prod.yml` monta esa carpeta en solo lectura y define `ENROLLMENT_2027_DOCUMENT_DIR=/app/enrollment-documents/2027`. Al arrancar, el servicio web aplica la migración `20261128170000_enrollment_documents_2027` antes de iniciar el Portal.
 3. Verifica con cuentas de prueba vinculadas los bloqueos, descargas y actualización del saldo 2026. El estado de pago confirmado sigue registrado en BL-002.
 
 Si se reemplaza el contenido aprobado del contrato o de las autorizaciones, actualiza también `documentsVersion` en el Portal para registrar el nuevo proceso de descarga.
