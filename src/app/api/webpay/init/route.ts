@@ -4,6 +4,8 @@ import { authOptions } from "@/lib/auth";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { logCriticalError } from "@/lib/critical-error";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
+import { enrollmentPaymentBlock, is2027EnrollmentFee, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { loadDocumentProgress } from "@/lib/enrollment-2027.server";
 import prisma from "@/lib/prisma";
 import {
   checkRateLimit,
@@ -47,6 +49,7 @@ export async function POST(request: Request) {
 
   if (
     !session?.user?.id ||
+    session.user.role !== "GUARDIAN" ||
     !session.user.tenantId ||
     session.user.tenantId !== tenantId
   ) {
@@ -111,6 +114,23 @@ export async function POST(request: Request) {
   try {
     const statement = await getGuardianStatement(guardian.rut);
     const requestedIds = new Set(body.edupayPayload);
+    const studentsNeedingDocuments = statement.students.filter((student) =>
+      requiresFirstGradeDocuments(student) && student.installments.some(
+        (installment) => requestedIds.has(installment.id) && is2027EnrollmentFee(installment),
+      ),
+    );
+    const progress = await loadDocumentProgress(tenantId, guardian.id,
+      studentsNeedingDocuments.map((student) => student.enrollment2027!.id),
+    );
+    for (const student of statement.students) {
+      for (const installment of student.installments) {
+        if (!requestedIds.has(installment.id)) continue;
+        const block = enrollmentPaymentBlock(
+          student, installment, progress.get(student.enrollment2027?.id ?? 0),
+        );
+        if (block) return NextResponse.json({ error: block }, { status: 409 });
+      }
+    }
     receiptItems = statement.students.flatMap((student) =>
       student.installments
         .filter((installment) =>

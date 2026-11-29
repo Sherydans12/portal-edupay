@@ -15,6 +15,7 @@ import { PaymentHistory } from "@/components/dashboard/PaymentHistory";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { WebpayRedirectForm } from "@/components/payments/WebpayRedirectForm";
 import type { EdupayStatementResponse } from "@/lib/edupay";
+import { requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
 import type {
   Guardian,
   Installment,
@@ -50,7 +51,12 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
     guardian.students[0]?.id ?? "",
   );
   const [selectedCuotas, setSelectedCuotas] = useState<number[]>([]);
-  const [selectedAcademicYear, setSelectedAcademicYear] = useState("");
+  const [selectedAcademicYear, setSelectedAcademicYear] = useState(() =>
+    searchParams.get("year") === "2027"
+      ? String(statement?.students.flatMap(({ installments }) => installments)
+          .find(({ academicYear }) => academicYear?.label === "2027")?.academicYear?.id ?? "")
+      : "",
+  );
   const [checkoutConflict, setCheckoutConflict] = useState(false);
   const [isRefreshing, startRefresh] = useTransition();
   const [isCreatingTransaction, setIsCreatingTransaction] = useState(false);
@@ -78,9 +84,10 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
         const installments = student.installments.filter(
           (installment) => String(installment.academicYear?.id) === visibleAcademicYear,
         );
-        return installments.length ? [{
+        const needsCard = academicYears.get(Number(visibleAcademicYear)) === "2027" && requiresFirstGradeDocuments(student);
+        return installments.length || needsCard ? [{
           ...student,
-          course: installments[0].enrollmentCourse ?? student.course,
+          course: installments[0]?.enrollmentCourse ?? student.enrollment2027?.course ?? student.course,
           installments,
         }] : [];
       })
@@ -109,7 +116,7 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
   }
 
   function toggleInstallment(installment: Installment) {
-    if (installment.status === "PAGADO" || isCreatingTransaction || isRefreshing) {
+    if (installment.status === "PAGADO" || installment.paymentBlock || isCreatingTransaction || isRefreshing) {
       return;
     }
 

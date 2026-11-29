@@ -39,8 +39,22 @@ model GuardianUser {
 
   tenant       Tenant        @relation(fields: [tenantId], references: [id])
   transactions Transaction[]
+  enrollmentDocuments EnrollmentDocuments[]
 
   @@unique([tenantId, rut])
+}
+
+model EnrollmentDocuments {
+  tenantId       String
+  guardianId     String       @db.Uuid
+  enrollmentId   Int
+  version        String
+  formAt         DateTime?
+  contractAt     DateTime?
+  authorizationsAt DateTime?
+  guardian       GuardianUser @relation(fields: [guardianId], references: [id], onDelete: Cascade)
+
+  @@id([tenantId, guardianId, enrollmentId, version])
 }
 
 model EdupayWebhookEvent {

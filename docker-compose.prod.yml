@@ -51,6 +51,7 @@ services:
       EDUPAY_API_URL: ${EDUPAY_API_URL}
       EDUPAY_API_TOKEN: ${EDUPAY_API_TOKEN}
       EDUPAY_USE_DEMO_DATA: ${EDUPAY_USE_DEMO_DATA:-false}
+      ENROLLMENT_2027_DOCUMENT_DIR: /app/enrollment-documents/2027
       EDUPAY_GUARDIAN_EMAIL_WEBHOOK_SECRET: ${EDUPAY_GUARDIAN_EMAIL_WEBHOOK_SECRET:-}
       EDUPAY_GUARDIAN_EMAIL_WEBHOOK_SECRETS: ${EDUPAY_GUARDIAN_EMAIL_WEBHOOK_SECRETS:-}
       NEXT_PUBLIC_TENANT_ID: ${NEXT_PUBLIC_TENANT_ID}
@@ -61,6 +62,13 @@ services:
       REDIS_URL: ${REDIS_URL:-redis://redis-portal:6379}
     command: >
       sh -c "npx prisma migrate deploy && node server.js"
+    volumes:
+      - type: bind
+        source: /var/lib/edupay/portal/matricula-2027
+        target: /app/enrollment-documents/2027
+        read_only: true
+        bind:
+          create_host_path: false
     healthcheck:
       test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:3000/api/health || exit 1"]
       interval: 10s

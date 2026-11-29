@@ -10,6 +10,7 @@ El BFF del portal consume `EDUPAY_API_URL` desde el servidor. Envía `Authorizat
 |---|---|
 | `id` | ID numérico del cargo en BL-002. |
 | `academicYear.id`, `academicYear.label` | Año de la matrícula asociada al cargo. El selector del portal usa este ID. |
+| `isEnrollmentFee` | Identifica un cargo emitido como matrícula. |
 | `enrollmentCourse` | Nombre del curso correspondiente a esa matrícula. |
 | `dueDate`, `month` | Vencimiento calendario ISO y mes de presentación. Una matrícula 2027 puede vencer en 2026. |
 | `concept.name` | Nombre que configuró el colegio, por ejemplo «Matrícula». |
@@ -22,6 +23,8 @@ BL-002 administra el concepto, monto, vencimiento y emisión de cargos. Al selec
 
 ## Inicio y confirmación del pago
 
-1. `POST /api/webpay/init` recibe los identificadores seleccionados y el total visto en pantalla. Vuelve a consultar el estado de cuenta del apoderado autenticado. Si los cargos o el saldo cambiaron, responde `409` antes de iniciar Webpay. El comprobante se arma con los conceptos e importes que devuelve BL.
+1. `POST /api/webpay/init` recibe los identificadores seleccionados y el total visto en pantalla. Vuelve a consultar el estado de cuenta del apoderado autenticado. Si los cargos o el saldo cambiaron, responde `409` antes de iniciar Webpay. Para matrícula 2027 también evalúa `student.enrollment2027` y los documentos de ingreso de 1.º básico. El comprobante se arma con los conceptos e importes que devuelve BL.
 2. Tras confirmar un pago en Webpay, el portal envía `POST /api/v1/portal/payments/sync` a BL. Envía `buyOrder`, `amount`, `paymentMethod: "WEBPAY"`, los `chargeIds` y los datos opcionales de confirmación. BL valida el monto contra el saldo y aplica la orden de forma idempotente por tenant y orden.
+
+`student.enrollment2027` aparece cuando existe una matrícula activa para ese alumno y año. Incluye `id`, `course`, `returning`, `priorBalance` en pesos y `nationalIdType`. `priorBalance` suma el saldo positivo de los cargos vigentes asociados a matrícula 2026. [Flujo de inscripción](INSCRIPCION-2027.md)
 3. La respuesta incluye `synced`, `alreadyProcessed`, `buyOrder`, `paymentGroupId`, `amount` y `chargeIds`. El portal conserva los intentos fallidos para reintento.
