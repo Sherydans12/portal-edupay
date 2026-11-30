@@ -34,12 +34,16 @@ type SendEmailInput = {
   html: string;
   simulationMessage: string;
   failureMessage: string;
+  containsRegistrationCode?: boolean;
 };
 
 async function sendEmail(input: SendEmailInput) {
   const apiKey = process.env.RESEND_API_KEY?.trim();
 
   if (!apiKey) {
+    if (input.containsRegistrationCode) {
+      throw new Error("El registro requiere un proveedor de correo activo");
+    }
     console.warn(`[EMAIL CONSOLE MODE] ${input.simulationMessage}`);
     await createEmailLog(input, EmailStatus.SIMULATED, input.simulationMessage);
 
@@ -65,7 +69,11 @@ async function sendEmail(input: SendEmailInput) {
   }
 
   if (sendError) {
-    const failure = new Error(`${input.failureMessage}: ${sendError.message}`);
+    const failure = new Error(
+      input.containsRegistrationCode
+        ? input.failureMessage
+        : `${input.failureMessage}: ${sendError.message}`,
+    );
     await createEmailLog(input, EmailStatus.FAILED, failure.message);
     throw failure;
   }
@@ -88,7 +96,7 @@ function createEmailLog(
       status,
       error: error ? redactSensitiveValues(error) : undefined,
       body:
-        status === EmailStatus.SENT
+        status === EmailStatus.SENT || input.containsRegistrationCode
           ? undefined
           : redactSensitiveValues(input.html),
     },
@@ -131,6 +139,21 @@ function getEmailFrom() {
 
 function normalizeError(error: unknown) {
   return error instanceof Error ? error : new Error(String(error));
+}
+
+export function sendRegistrationCode(tenantId: string, email: string, code: string) {
+  return sendEmail({
+    tenantId,
+    to: email,
+    subject: "Código de activación del Portal de Pagos",
+    type: EmailType.SYSTEM,
+    html: `<p>Ingresa este código en la pantalla de registro del Portal de Pagos:</p>
+      <p><strong>${htmlEscape(code)}</strong></p>
+      <p>El código vence en 10 minutos. Si no lo solicitaste, ignora este correo.</p>`,
+    simulationMessage: "Solicitud de código para activar una cuenta del Portal de Pagos",
+    failureMessage: "No se pudo enviar el código de activación",
+    containsRegistrationCode: true,
+  });
 }
 
 export async function sendPasswordResetEmail(

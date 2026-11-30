@@ -2,6 +2,10 @@
 
 El BFF del portal consume `EDUPAY_API_URL` desde el servidor. Envía `Authorization: Bearer <EDUPAY_API_TOKEN>` y `x-tenant-id` del colegio. El navegador opera contra el portal con su sesión de apoderado.
 
+## Activación de cuentas de apoderados
+
+El registro compara el RUT y el correo ingresados con `GET /api/v1/portal/guardian/{rut}` del tenant configurado. Envía un código al correo institucionalmente registrado. La cuenta se crea después de confirmar el código en el mismo navegador y comprobar nuevamente la coincidencia con BL-002. El código vence en diez minutos. Si el correo está desactualizado, el colegio debe corregir el registro en BL-002 antes de que el apoderado pueda activar su cuenta.
+
 ## Estado de cuenta
 
 `GET /api/v1/portal/guardian/{rut}` valida el apoderado del tenant. `GET /api/v1/portal/guardian/{rut}/statement` devuelve el apoderado y sus alumnos con los cargos vigentes. La respuesta de BL usa el sobre `{ data: ... }`.

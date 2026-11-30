@@ -353,12 +353,6 @@ export async function checkEdupayConnection(): Promise<void> {
   }
 }
 
-export async function verifyGuardianExists(rut: string): Promise<boolean> {
-  const response = await getGuardianProfile(rut);
-
-  return response.exists;
-}
-
 export function getGuardianProfile(
   rut: string,
   tenantId?: string,
