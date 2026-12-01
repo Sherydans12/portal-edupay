@@ -4,7 +4,7 @@ import { authOptions } from "@/lib/auth";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { logCriticalError } from "@/lib/critical-error";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
-import { enrollmentPaymentBlock, is2027EnrollmentFee, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { enrollmentPaymentBlock, is2027EnrollmentFee, requiresAdmissionDocuments } from "@/lib/enrollment-2027";
 import { loadDocumentProgress } from "@/lib/enrollment-2027.server";
 import prisma from "@/lib/prisma";
 import {
@@ -126,7 +126,7 @@ export async function POST(request: Request) {
     }
     const statement = await getGuardianStatement(guardian.rut);
     const studentsNeedingDocuments = statement.students.filter((student) =>
-      requiresFirstGradeDocuments(student) && student.installments.some(
+      requiresAdmissionDocuments(student) && student.installments.some(
         (installment) => requestedIds.has(installment.id) && is2027EnrollmentFee(installment),
       ),
     );

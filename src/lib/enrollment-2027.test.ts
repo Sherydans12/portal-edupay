@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { administrativeGroups, administrativeSubmission, validateAdministrativeDraft, validateAdministrativeForm } from "./enrollment-form-2027";
-import { enrollmentPaymentBlock, enrollmentPaymentState, getFirstGradeDocumentEnrollment, requiresFirstGradeDocuments } from "./enrollment-2027";
+import { enrollmentPaymentBlock, enrollmentPaymentState, getAdmissionDocumentEnrollment, requiresAdmissionDocuments } from "./enrollment-2027";
 import type { EdupayInstallment, EdupayStudent } from "./edupay";
 
 const fee: EdupayInstallment = {
@@ -15,12 +15,24 @@ const newStudent: EdupayStudent = {
   enrollment2027: { id: 4, course: "1.º Básico A", returning: false, priorBalance: 0, nationalIdType: "RUN" },
 };
 
-test("requires all document milestones for a newly enrolled first-grade student", () => {
-  assert.equal(requiresFirstGradeDocuments(newStudent), true);
-  assert.equal(requiresFirstGradeDocuments({ ...newStudent, enrollment2027: { ...newStudent.enrollment2027!, returning: true } }), false);
+test("requires all document milestones for a new student in any course", () => {
+  assert.equal(requiresAdmissionDocuments(newStudent), true);
+  assert.equal(requiresAdmissionDocuments({ ...newStudent, enrollment2027: { ...newStudent.enrollment2027!, returning: true } }), false);
   assert.match(enrollmentPaymentBlock(newStudent, fee, undefined) ?? "", /documentos/);
   assert.match(enrollmentPaymentBlock(newStudent, fee, { form: true, contract: true, authorizations: false }) ?? "", /documentos/);
   assert.equal(enrollmentPaymentBlock(newStudent, fee, { form: true, contract: true, authorizations: true }), null);
+});
+
+test("applies the document gate to a higher course even before the fee is issued", () => {
+  const enrollment2027 = { ...newStudent.enrollment2027!, course: "2.º Medio B" };
+  const admission = { ...newStudent, enrollment2027 };
+  assert.equal(getAdmissionDocumentEnrollment({ ...admission, installments: [] })?.id, enrollment2027.id);
+  assert.equal(enrollmentPaymentBlock(admission, fee, undefined), "Completa los documentos de matrícula");
+  const progress = { form: true, contract: true, authorizations: true };
+  assert.equal(enrollmentPaymentBlock(admission, fee, progress), null);
+  const renewal = { ...admission, enrollment2027: { ...enrollment2027, returning: true } };
+  assert.equal(getAdmissionDocumentEnrollment(renewal), undefined);
+  assert.equal(enrollmentPaymentBlock(renewal, fee, undefined), null);
 });
 
 test("blocks a renewal while any 2026 charge is outstanding and keeps prior-year payments available", () => {
@@ -59,8 +71,8 @@ test("keeps documents for a historical admission without opening its checkout", 
     enrollment2027: undefined,
     historicalEnrollment2027: newStudent.enrollment2027,
   };
-  assert.equal(getFirstGradeDocumentEnrollment(historical)?.id, newStudent.enrollment2027?.id);
-  assert.equal(requiresFirstGradeDocuments(historical), false);
+  assert.equal(getAdmissionDocumentEnrollment(historical)?.id, newStudent.enrollment2027?.id);
+  assert.equal(requiresAdmissionDocuments(historical), false);
   assert.equal(enrollmentPaymentState(historical), "inactive");
   assert.match(enrollmentPaymentBlock(historical, fee, undefined) ?? "", /Sin confirmación/);
 });

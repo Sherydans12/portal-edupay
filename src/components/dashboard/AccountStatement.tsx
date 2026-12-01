@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { enrollmentPaymentState, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { enrollmentPaymentState, requiresAdmissionDocuments } from "@/lib/enrollment-2027";
 
 import {
   ArrowRight,
@@ -133,7 +133,7 @@ export function AccountStatement({
   const yearLabel = academicYears.find(([id]) => String(id) === selectedAcademicYear)?.[1];
   const priorYear = academicYears.find(([, label]) => label === "2026");
   const showEnrollment2027 = !yearLabel || yearLabel === "2027";
-  const showCards = pendingCount > 0 || (showEnrollment2027 && statement.students.some(requiresFirstGradeDocuments));
+  const showCards = pendingCount > 0 || (showEnrollment2027 && statement.students.some(requiresAdmissionDocuments));
   const hasMultipleStudents = statement.students.length > 1;
   const accountTitle =
     statement.students.length === 1
@@ -246,7 +246,7 @@ function StudentStatementCard({
   );
   const studentDebt = getDebt(student.installments);
   const enrollment = student.enrollment2027;
-  const firstGrade = showEnrollment2027 && requiresFirstGradeDocuments(student);
+  const newAdmission = showEnrollment2027 && requiresAdmissionDocuments(student);
   const payment = enrollmentPaymentState(student);
 
   return (
@@ -272,10 +272,10 @@ function StudentStatementCard({
         </span>
       </header>
 
-      {enrollment && firstGrade && (
+      {enrollment && newAdmission && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4 text-sm">
           <div className="space-y-1">
-            <p className="font-extrabold text-tenant-primary">Ingreso a 1.º básico 2027</p>
+            <p className="font-extrabold text-tenant-primary">Ingreso al colegio en 2027</p>
             <p className="text-slate-700">
               {payment === "paid" ? "Matrícula pagada. Puedes volver a los documentos."
                 : student.enrollmentDocumentsComplete ? "Documentos listos."
@@ -304,9 +304,9 @@ function StudentStatementCard({
             <CheckCircle className="h-6 w-6" aria-hidden />
           </div>
           <p className="text-sm font-semibold text-slate-700 sm:text-base">
-            {firstGrade && payment === "awaiting-charge"
+            {newAdmission && payment === "awaiting-charge"
               ? "El cargo de matrícula aparecerá cuando el colegio lo emita."
-              : firstGrade && payment === "paid" ? "Matrícula 2027 pagada."
+              : newAdmission && payment === "paid" ? "Matrícula 2027 pagada."
               : "¡Todo al día! No hay deudas pendientes para este alumno"}
           </p>
         </div>
