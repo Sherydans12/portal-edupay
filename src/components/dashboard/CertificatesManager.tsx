@@ -10,13 +10,15 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import toast from "react-hot-toast";
 import { generateCertificate } from "@/lib/pdfGenerator";
-import type { Student } from "@/types/payments";
+import type { EdupayStudent } from "@/lib/edupay";
+import { getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
 
 type CertificatesManagerProps = {
-  students: Student[];
+  students: EdupayStudent[];
   guardianRut: string;
 };
 
@@ -32,7 +34,7 @@ export function CertificatesManager({
 
   async function handleGenerate(
     type: CertificateType,
-    student: Student,
+    student: EdupayStudent,
   ) {
     const key = `${student.id}-${type}`;
     setGeneratingKey(key);
@@ -60,8 +62,7 @@ export function CertificatesManager({
           Certificados y documentos
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600 sm:text-base">
-          Emite documentos institucionales para cada estudiante, listos para
-          descargar, imprimir o presentar cuando los necesites.
+          Consulta los documentos de matrícula y descarga los certificados de cada estudiante.
         </p>
       </header>
 
@@ -72,7 +73,7 @@ export function CertificatesManager({
             Documentos con identidad institucional
           </h2>
           <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">
-            Todos incluyen el logo del colegio, fecha de emisión e identificador
+            Los certificados incluyen el logo del colegio, fecha de emisión e identificador
             de documento. El certificado de deuda cero se habilita cuando el
             estudiante no mantiene cuotas pendientes.
           </p>
@@ -93,6 +94,7 @@ export function CertificatesManager({
       ) : (
         <div className="mt-6 space-y-5">
           {students.map((student) => {
+            const enrollment = getFirstGradeDocumentEnrollment(student);
             const hasDebt = student.installments.some(
               (installment) => installment.status !== "PAGADO",
             );
@@ -131,6 +133,21 @@ export function CertificatesManager({
                     {hasDebt ? "Con cuotas pendientes" : "Situación regularizada"}
                   </span>
                 </header>
+
+                {enrollment && (
+                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-5 py-4">
+                    <div>
+                      <h3 className="text-sm font-bold text-tenant-primary">Documentos de matrícula 2027</h3>
+                      <p className="mt-1 text-sm text-slate-600">Ficha, contrato y autorizaciones de {enrollment.course}</p>
+                    </div>
+                    <Link
+                      href={`/inscripcion-2027/${enrollment.id}?from=documents`}
+                      className="inline-flex min-h-11 items-center rounded-lg border border-tenant-primary/20 bg-white px-3 text-sm font-bold text-tenant-primary hover:bg-tenant-primary/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tenant-primary"
+                    >
+                      {student.enrollmentDocumentsComplete ? "Ver documentos de matrícula" : "Continuar inscripción"}
+                    </Link>
+                  </div>
+                )}
 
                 <div className="divide-y divide-slate-100">
                   <CertificateRow

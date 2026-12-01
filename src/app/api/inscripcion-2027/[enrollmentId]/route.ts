@@ -1,9 +1,9 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
-import { requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
-import { markDocument, printDocuments, readPrintDocument } from "@/lib/enrollment-2027.server";
-import { validateAdministrativeForm } from "@/lib/enrollment-form-2027";
+import { getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
+import { markDocument, printDocuments, readPrintDocument, saveEnrollmentForm } from "@/lib/enrollment-2027.server";
+import { validateAdministrativeDraft, validateAdministrativeForm } from "@/lib/enrollment-form-2027";
 
 export const dynamic = "force-dynamic";
 const noStore = { "Cache-Control": "private, no-store" };
@@ -33,18 +33,21 @@ export async function POST(
     return Response.json({ error: "Solicitud inválida." }, { status: 400, headers: noStore });
   }
   const { document } = input;
-  if (document !== "form" && document !== "contract" && document !== "authorizations") {
+  if (document !== "draft" && document !== "form" && document !== "contract" && document !== "authorizations") {
     return new Response(null, { status: 400 });
   }
   try {
     const statement = await getGuardianStatement(session.user.rut);
-    const student = statement.students.find((item) => item.enrollment2027?.id === enrollmentId);
-    if (!student || !requiresFirstGradeDocuments(student)) return new Response(null, { status: 404 });
-    if (document === "form") {
-      if (!validateAdministrativeForm(input.fields, "submission")) {
-        return Response.json({ error: "Revisa los campos obligatorios de la ficha." }, { status: 400, headers: noStore });
+    const ownsEnrollment = statement.students.some((student) =>
+      getFirstGradeDocumentEnrollment(student)?.id === enrollmentId,
+    );
+    if (!ownsEnrollment) return new Response(null, { status: 404, headers: noStore });
+    if (document === "form" || document === "draft") {
+      if (!validateAdministrativeDraft(input.fields) ||
+          (document === "form" && !validateAdministrativeForm(input.fields, "submission"))) {
+        return Response.json({ error: "Revisa los datos de la ficha e inténtalo nuevamente." }, { status: 400, headers: noStore });
       }
-      await markDocument(tenantId, session.user.id, enrollmentId, "form");
+      await saveEnrollmentForm(tenantId, session.user.id, enrollmentId, input.fields, document === "form");
       return Response.json({ ok: true }, { headers: noStore });
     }
     const bytes = await readPrintDocument(document);

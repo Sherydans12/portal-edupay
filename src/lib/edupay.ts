@@ -23,6 +23,7 @@ export interface EdupayStudent {
   accountNumber: string;
   installments: EdupayInstallment[];
   enrollment2027?: Enrollment2027;
+  historicalEnrollment2027?: Enrollment2027;
   enrollmentDocumentsComplete?: boolean;
 }
 
@@ -185,6 +186,7 @@ export type EdupayPaymentSyncInput = {
   buyOrder: string | number;
   amount: string | number;
   authorizationCode?: string | number | null;
+  paymentDate?: string;
   cardNumber?: string | number | null;
   chargeIds: Array<string | number>;
 };
@@ -224,6 +226,7 @@ type EdupayRawStatementResponse = {
     rut: string;
     name: string;
     enrollment2027?: Enrollment2027;
+    historicalEnrollment2027?: Enrollment2027;
     course: {
       id: number;
       name: string;
@@ -431,6 +434,7 @@ export function getGuardianStatement(
       course: student.course?.name ?? "Curso por asignar",
       accountNumber: student.rut,
       enrollment2027: student.enrollment2027,
+      historicalEnrollment2027: student.historicalEnrollment2027,
       installments: student.installments.map((installment) => ({
         id: installment.id,
         month: formatInstallmentMonth(installment.month),
@@ -494,6 +498,7 @@ export function createEdupayPaymentSyncPayload(
     buyOrder: String(input.buyOrder),
     amount,
     paymentMethod: "WEBPAY" as const,
+    ...(input.paymentDate ? { paymentDate: input.paymentDate } : {}),
     authorizationCode: String(input.authorizationCode || "0000"),
     cardNumber: String(input.cardNumber || "0000").slice(-4),
     chargeIds,
