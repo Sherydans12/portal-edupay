@@ -240,7 +240,9 @@ export function EnrollmentDocumentsForm({
           <h1 className="text-2xl font-extrabold tracking-tight text-tenant-primary sm:text-3xl">Matrícula de 1.º básico 2027</h1>
           <p className="text-sm font-bold text-slate-700">{studentName} · {course}</p>
           <p className="max-w-prose text-sm text-slate-700">
-            Completa la ficha, descarga los tres PDF y paga cuando el cargo esté disponible. Lleva los documentos impresos y firmados al colegio.
+            {ready
+              ? "Aquí puedes volver a descargar los documentos de matrícula."
+              : "Completa la ficha y descarga los tres documentos para preparar la entrega en el colegio."}
           </p>
         </div>
       </header>
@@ -395,6 +397,7 @@ export function EnrollmentDocumentsForm({
                 </li>
               ))}
             </ul>
+            {ready && paymentState !== "inactive" && <DocumentDeliveryNotice canPayBeforeDelivery={!documentArchive} />}
             {completedFields && !generatedForm && (
               <p className="text-sm text-slate-700">La copia guardada incluye los datos administrativos. Puedes completar la salud y la previsión en papel o preparar otra copia desde el portal.</p>
             )}
@@ -425,9 +428,7 @@ export function EnrollmentDocumentsForm({
                   ? "Selecciona la matrícula 2027 en el estado de cuenta y paga con Webpay."
                   : "La matrícula aparecerá en el estado de cuenta cuando el colegio emita el cargo."}
             </p>
-            <p className="max-w-prose rounded-lg bg-slate-100 p-3 text-sm text-slate-700">
-              Guarda los tres PDF. Lleva impresos la ficha, el contrato y las autorizaciones, completos y firmados donde corresponda.
-            </p>
+            <DocumentDeliveryNotice canPayBeforeDelivery={paymentState !== "paid"} />
             <div className="flex flex-wrap gap-3">
               <Link className={primary} href={accountUrl}>{paymentState === "available" ? "Ver matrícula para pagar" : "Ver estado de cuenta"}</Link>
               <button type="button" className={secondary} onClick={() => go("Documentos")}>Volver a documentos</button>
@@ -436,6 +437,21 @@ export function EnrollmentDocumentsForm({
         )}
       </section>
     </main>
+  );
+}
+
+function DocumentDeliveryNotice({ canPayBeforeDelivery }: { canPayBeforeDelivery: boolean }) {
+  return (
+    <div className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-950">
+      <h3 className="text-base font-extrabold">Entrega los tres documentos en el colegio</h3>
+      <p>Si aún falta la entrega, lleva los tres PDF impresos y firma en papel donde corresponda.</p>
+      <ul className="list-disc space-y-1 pl-5">
+        <li><strong>Ficha de matrícula.</strong> Firma la sección de salud.</li>
+        <li><strong>Contrato 2027.</strong> Completa los espacios y fírmalo.</li>
+        <li><strong>Autorizaciones y acta.</strong> Completa y firma las secciones que correspondan.</li>
+      </ul>
+      {canPayBeforeDelivery && <p>Puedes pagar la matrícula en línea antes de entregar los documentos.</p>}
+    </div>
   );
 }
 

@@ -7,8 +7,9 @@ El apoderado se registra en el Portal con su RUT ya vinculado al alumno en BL-00
 1. En el estado de cuenta, abre **Continuar inscripción** en la tarjeta del estudiante, incluso si el colegio todavía no ha publicado el cargo.
 2. Completa los datos del estudiante y sus contactos. Usa **Guardar borrador** si necesitas salir antes. El Portal también guarda los datos administrativos al continuar a Salud. Marca las respuestas de salud y toca **Preparar y descargar ficha** para obtener el PDF con espacio de firma.
 3. En **Documentos**, descarga el contrato y las autorizaciones. Usa la lista para verificar que empezaste las tres descargas y guarda los archivos en el dispositivo.
-4. Toca **Continuar al pago**. Si el cargo ya está publicado, vuelve a la matrícula 2027 y selecciónala para pagar con Webpay. Completa y firma en papel los documentos que debes llevar al colegio.
-5. Más adelante, abre **Certificados y documentos** para volver a los archivos de matrícula de cada hijo, incluso después del pago o al consultar otro año. Cada hijo tiene su propio borrador y registro de descargas.
+4. Cuando hayas descargado los tres PDF, el Portal te recuerda que debes entregarlos impresos en el colegio. Firma la sección de salud de la ficha, el contrato y las secciones correspondientes de las autorizaciones y el acta.
+5. Si tienes un saldo pendiente, toca **Continuar al pago** y selecciona la matrícula 2027 para pagar con Webpay cuando el cargo esté disponible. Puedes pagar antes de llevar los documentos al colegio. Si ya pagaste en el colegio, la entrega de los tres documentos sigue pendiente hasta que los lleves.
+6. Más adelante, abre **Certificados y documentos** para volver a los archivos de matrícula de cada hijo, incluso después del pago o al consultar otro año. Cada hijo tiene su propio borrador y registro de descargas.
 
 ## Documentos
 
@@ -19,6 +20,10 @@ El apoderado se registra en el Portal con su RUT ya vinculado al alumno en BL-00
 | Autorizaciones y acta 2027 | Páginas 4 a 8 de la ficha original. Retiro, Educación Física, salidas pedagógicas, encuesta de Religión, almuerzo y acta de recepción. Se completan y firman en papel. |
 
 El Portal conserva el borrador administrativo, la ficha administrativa completa y las marcas de descarga por colegio, cuenta, matrícula y versión. Al volver, el apoderado puede continuar el borrador o descargar una copia con los datos guardados. La información clínica y la previsión de salud se usan en el navegador para generar el PDF. La copia descargada en otra sesión deja esos campos disponibles para completar en papel o en el navegador. La entrega de firmas se verifica en el colegio.
+
+## Pagos presenciales
+
+En BL-002, usa **Registrar pago** y selecciona el cargo **Matrícula** del alumno en el año 2027. El Portal consulta a BL-002 al cargar el estado de cuenta y vuelve a consultar al iniciar un pago en línea. Cuando el cargo está totalmente pagado, queda en el historial y deja de estar disponible para pagar. Si el pago es parcial, el Portal muestra el saldo restante. Los documentos de 1.º básico siguen disponibles.
 
 ## Activación
 
