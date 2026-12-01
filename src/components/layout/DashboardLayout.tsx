@@ -36,8 +36,8 @@ const sectionItems = [
   },
   {
     key: "certificates",
-    label: "Certificados",
-    compactLabel: "Certificados",
+    label: "Certificados y documentos",
+    compactLabel: "Documentos",
     icon: FileText,
   },
   {
@@ -87,21 +87,23 @@ export function DashboardLayout({
         data-global-navigation
         className="sticky top-0 z-20 border-b border-slate-200/80 bg-white/95 px-4 py-3.5 backdrop-blur lg:ml-72 lg:px-10"
       >
-        <div className="flex items-center justify-between gap-4">
-          <div className="lg:hidden">
-            <BrandLogo compact />
-          </div>
-          <div className="hidden lg:block">
-            <p className="text-sm font-bold text-tenant-primary">Hola, {guardian.name.split(" ")[0]}</p>
-            <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
-              <CalendarDays className="h-3.5 w-3.5 text-tenant-secondary" aria-hidden />
-              Gestión de pagos familiares
-            </p>
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <div className="shrink-0 lg:hidden">
+              <BrandLogo compact />
+            </div>
+            <div className="min-w-0">
+              <p className="break-words text-sm font-bold text-tenant-primary">Hola, {guardian.name.trim() || "Apoderado"}</p>
+              <p className="mt-0.5 flex items-center gap-1.5 text-xs font-semibold text-slate-500">
+                <CalendarDays className="hidden h-3.5 w-3.5 shrink-0 text-tenant-secondary sm:block" aria-hidden />
+                Gestión de pagos familiares
+              </p>
+            </div>
           </div>
           <button
             type="button"
             onClick={onLogout}
-            className="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-black text-slate-700 transition hover:border-tenant-primary/30 hover:text-tenant-primary"
+            className="flex h-10 shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 text-sm font-black text-slate-700 transition hover:border-tenant-primary/30 hover:text-tenant-primary"
           >
             <LogOut className="h-4 w-4" aria-hidden />
             Salir

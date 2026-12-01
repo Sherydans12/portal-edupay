@@ -112,8 +112,19 @@ export async function POST(request: Request) {
 
   let receiptItems: PaymentReceiptItem[];
   try {
-    const statement = await getGuardianStatement(guardian.rut);
     const requestedIds = new Set(body.edupayPayload);
+    const pendingSync = await prisma.transaction.findMany({
+      where: { tenantId, guardianId: guardian.id, status: "AUTHORIZED", edupaySynced: false },
+      select: { edupayPayload: true },
+    });
+    if (pendingSync.some(({ edupayPayload }) =>
+      Array.isArray(edupayPayload) && edupayPayload.some((id) => requestedIds.has(Number(id))),
+    )) {
+      return NextResponse.json({
+        error: "Ya hay un pago aprobado para estas cuotas. Espera a que se actualice tu estado de cuenta.",
+      }, { status: 409 });
+    }
+    const statement = await getGuardianStatement(guardian.rut);
     const studentsNeedingDocuments = statement.students.filter((student) =>
       requiresFirstGradeDocuments(student) && student.installments.some(
         (installment) => requestedIds.has(installment.id) && is2027EnrollmentFee(installment),

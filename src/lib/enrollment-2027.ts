@@ -1,4 +1,4 @@
-import type { EdupayInstallment, EdupayStudent } from "./edupay";
+import type { EdupayInstallment, EdupayStudent, Enrollment2027 } from "./edupay";
 
 export const documentsVersion = "2027-v1";
 
@@ -18,24 +18,33 @@ export function enrollmentDocumentsReady(progress: DocumentProgress | undefined)
   return Boolean(progress?.form && progress.contract && progress.authorizations);
 }
 
-export type EnrollmentPaymentState = "awaiting-charge" | "available" | "paid";
+export type EnrollmentPaymentState = "awaiting-charge" | "available" | "paid" | "inactive";
 
 export function enrollmentPaymentState(student: EdupayStudent): EnrollmentPaymentState {
   const fees = student.installments.filter(is2027EnrollmentFee);
-  if (!fees.length) return "awaiting-charge";
-  return fees.every(({ status }) => status === "PAGADO") ? "paid" : "available";
+  if (fees.length && fees.every(({ status }) => status === "PAGADO")) return "paid";
+  if (!student.enrollment2027 && student.historicalEnrollment2027) return "inactive";
+  return fees.length ? "available" : "awaiting-charge";
 }
 
 export function enrollmentAccountUrl(enrollmentId: number) {
   return `/?year=2027#matricula-${enrollmentId}`;
 }
 
-export function requiresFirstGradeDocuments(student: EdupayStudent) {
-  const enrollment = student.enrollment2027;
+function isFirstGradeAdmission(enrollment: Enrollment2027 | undefined) {
   if (!enrollment || enrollment.returning || typeof enrollment.course !== "string") return false;
   const course = enrollment.course
     .normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
   return /^(?:1[.\sº°o]*|primero\s+)\s*basico(?:\b|[a-z]$)/.test(course);
+}
+
+export function requiresFirstGradeDocuments(student: EdupayStudent) {
+  return isFirstGradeAdmission(student.enrollment2027);
+}
+
+export function getFirstGradeDocumentEnrollment(student: EdupayStudent) {
+  const enrollment = student.enrollment2027 ?? student.historicalEnrollment2027;
+  return isFirstGradeAdmission(enrollment) ? enrollment : undefined;
 }
 
 export function is2027EnrollmentFee(installment: EdupayInstallment) {

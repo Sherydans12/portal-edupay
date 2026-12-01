@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getPublicAppUrl } from "@/lib/app-url";
 import { logCriticalError } from "@/lib/critical-error";
-import { getEdupayTenantId, syncPaymentWithEduPay } from "@/lib/edupay";
+import { getEdupayTenantId } from "@/lib/edupay";
+import { syncAuthorizedPayment } from "@/lib/payment-sync";
 import { sendPaymentReceiptEmail } from "@/lib/mailer";
 import prisma from "@/lib/prisma";
 import { getWebpayTransaction } from "@/lib/transbank";
@@ -75,6 +76,7 @@ async function handleCallback(
   // A repeated browser callback must return the already-created receipt without
   // asking Transbank to commit the same token a second time.
   if (localTransaction.status === "AUTHORIZED") {
+    await syncIfPending(localTransaction);
     return NextResponse.redirect(voucherUrl, 303);
   }
 
@@ -95,6 +97,7 @@ async function handleCallback(
     });
 
     if (localTransaction?.status === "AUTHORIZED") {
+      await syncIfPending(localTransaction);
       return NextResponse.redirect(voucherUrl, 303);
     }
 
@@ -147,20 +150,11 @@ async function handleCallback(
   const transactionDate = parseTransactionDate(response.transaction_date);
 
   const result = await prisma.$transaction(async (tx) => {
-    const current = await tx.transaction.findFirst({
-      where: { tokenWs, tenantId },
-      include: { guardian: true },
-    });
-
-    if (!current || current.status === "AUTHORIZED") {
-      return { transaction: current, becameAuthorized: false };
-    }
-
-    const transaction = await tx.transaction.update({
-      where: { id: current.id },
+    const updated = await tx.transaction.updateMany({
+      where: { tokenWs, tenantId, status: { not: "AUTHORIZED" } },
       data: {
         status: isAuthorized ? "AUTHORIZED" : "REJECTED",
-        edupaySynced: isAuthorized ? false : current.edupaySynced,
+        edupaySynced: false,
         authorizationCode: response.authorization_code
           ? String(response.authorization_code)
           : null,
@@ -169,55 +163,20 @@ async function handleCallback(
         installmentsNumber: response.installments_number ?? null,
         transactionDate,
       },
+    });
+    const transaction = await tx.transaction.findFirst({
+      where: { tokenWs, tenantId },
       include: { guardian: true },
     });
 
-    return { transaction, becameAuthorized: isAuthorized };
+    return { transaction, becameAuthorized: isAuthorized && updated.count === 1 };
   });
 
   const updatedTransaction = result.transaction;
 
-  if (updatedTransaction && result.becameAuthorized) {
-    const chargeIds = parseChargeIds(updatedTransaction.edupayPayload);
-
-    if (chargeIds.length > 0) {
-      try {
-        const syncResponse = await syncPaymentWithEduPay(
-          {
-            buyOrder: updatedTransaction.buyOrder,
-            amount: updatedTransaction.amount,
-            authorizationCode: response.authorization_code,
-            cardNumber: response.card_detail?.card_number,
-            chargeIds,
-          },
-          tenantId,
-        );
-
-        if (syncResponse.synced) {
-          await prisma.transaction.updateMany({
-            where: {
-              id: updatedTransaction.id,
-              tenantId,
-              status: "AUTHORIZED",
-            },
-            data: { edupaySynced: true },
-          });
-        }
-      } catch (error) {
-        logCriticalError({
-          path: "/api/webpay/return",
-          error,
-          buyOrder: updatedTransaction.buyOrder,
-        });
-      }
-    } else {
-      console.error(
-        "La transacción autorizada no contiene IDs de cuotas válidos",
-        updatedTransaction.buyOrder,
-      );
-    }
-
-    if (updatedTransaction.guardian.email) {
+  if (updatedTransaction?.status === "AUTHORIZED") {
+    await syncIfPending(updatedTransaction);
+    if (result.becameAuthorized && updatedTransaction.guardian.email) {
       try {
         await sendPaymentReceiptEmail(
           updatedTransaction.guardian.email,
@@ -280,16 +239,17 @@ function parseTransactionDate(value: unknown) {
   return Number.isNaN(date.getTime()) ? null : date;
 }
 
-function parseChargeIds(payload: unknown) {
-  if (!Array.isArray(payload)) {
-    return [];
+async function syncIfPending(
+  transaction: Parameters<typeof syncAuthorizedPayment>[0] & { edupaySynced: boolean },
+) {
+  if (transaction.edupaySynced) return;
+  try {
+    await syncAuthorizedPayment(transaction);
+  } catch (error) {
+    logCriticalError({
+      path: "/api/webpay/return",
+      error,
+      buyOrder: transaction.buyOrder,
+    });
   }
-
-  const chargeIds = payload.map((id) => Number(id));
-  return chargeIds.length > 0 &&
-    chargeIds.every(
-      (id) => typeof id === "number" && Number.isInteger(id),
-    )
-    ? chargeIds
-    : [];
 }

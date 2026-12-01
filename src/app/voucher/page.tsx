@@ -161,6 +161,12 @@ export default async function VoucherPage({ searchParams }: VoucherPageProps) {
             </div>
           </div>
 
+          {!transaction.edupaySynced && (
+            <p role="status" className="mt-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-950">
+              Registro en EduPay en proceso. Guarda este comprobante y evita pagar las mismas cuotas otra vez mientras se actualiza tu estado de cuenta.
+            </p>
+          )}
+
           <dl className="mt-7 grid divide-y divide-dashed divide-slate-200 border-y border-dashed border-slate-300 sm:grid-cols-2 sm:divide-x sm:divide-y-0">
             <div className="sm:pr-6">
               <ReceiptRow

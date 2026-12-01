@@ -7,6 +7,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { enrollmentDocumentsReady, type DocumentProgress, type EnrollmentPaymentState } from "@/lib/enrollment-2027";
 import {
   administrativeGroups,
+  administrativeSubmission,
   healthDetails,
   healthQuestions,
   validateAdministrativeForm,
@@ -56,7 +57,7 @@ function readFields(form: HTMLFormElement) {
 
 export function EnrollmentDocumentsForm({
   enrollmentId, course, studentName, studentId, idType, guardianName, guardianRut,
-  paymentState, accountUrl, progress: initialProgress,
+  paymentState, accountUrl, fromDocuments, progress: initialProgress, savedDraft, savedForm,
 }: {
   enrollmentId: number;
   course: string;
@@ -67,25 +68,31 @@ export function EnrollmentDocumentsForm({
   guardianRut: string;
   paymentState: EnrollmentPaymentState;
   accountUrl: string;
+  fromDocuments: boolean;
   progress: DocumentProgress;
+  savedDraft: FormValues | null;
+  savedForm: FormValues | null;
 }) {
   const [progress, setProgress] = useState(initialProgress);
   const [step, setStep] = useState<Step>(() =>
-    initialProgress.form ? "Documentos" : "Datos",
+    initialProgress.form && !savedDraft ? "Documentos" : "Datos",
   );
   const [fields, setFields] = useState<FormValues>({
     primaryName: guardianName,
     primaryRut: guardianRut,
     siblings: "0",
+    ...(savedDraft ?? savedForm),
   });
+  const [completedFields, setCompletedFields] = useState(savedForm);
   const [health, setHealth] = useState<FormValues>({});
   const [generatedForm, setGeneratedForm] = useState<Blob | null>(null);
   const heading = useRef<HTMLHeadingElement>(null);
   const moved = useRef(false);
-  const [busy, setBusy] = useState<Document | null>(null);
+  const [busy, setBusy] = useState<Document | "draft" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const ready = enrollmentDocumentsReady(progress);
+  const documentArchive = paymentState === "paid" || paymentState === "inactive";
   const downloadCount = Object.values(progress).filter(Boolean).length;
   const stepIndex = steps.indexOf(step);
 
@@ -111,21 +118,33 @@ export function EnrollmentDocumentsForm({
     setFields(next);
   }
 
-  async function record(document: Document, values?: FormValues) {
-    const submittedFields = { ...values };
-    delete submittedFields.insurance;
+  async function record(document: Document | "draft", values?: FormValues) {
     const response = await fetch(`/api/inscripcion-2027/${enrollmentId}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(document === "form"
-        ? { document, fields: submittedFields }
-        : { document }),
+      body: JSON.stringify(values ? { document, fields: administrativeSubmission(values) } : { document }),
     });
     if (!response.ok) {
       const problem = await response.json().catch(() => null);
       throw new Error(problem?.error ?? "No pudimos completar este paso. Intenta nuevamente.");
     }
     return response;
+  }
+
+  async function saveDraft(values: FormValues, next?: Step) {
+    if (busy) return;
+    setError("");
+    setNotice("");
+    setBusy("draft");
+    try {
+      await record("draft", values);
+      if (next) go(next);
+      else setNotice("Borrador guardado. Puedes continuar al volver a entrar.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "No pudimos guardar el borrador.");
+    } finally {
+      setBusy(null);
+    }
   }
 
   function continueToHealth(event: FormEvent<HTMLFormElement>) {
@@ -136,7 +155,16 @@ export function EnrollmentDocumentsForm({
       return;
     }
     setFields(values);
-    go("Salud");
+    void saveDraft(values, "Salud");
+  }
+
+  async function makePdf(values: FormValues, clinical: FormValues) {
+    const { makeEnrollmentFormPdf } = await import("@/lib/enrollment-form-pdf");
+    return makeEnrollmentFormPdf(
+      { name: studentName, identifier: studentId, idType, course, enrollmentId },
+      values,
+      clinical,
+    );
   }
 
   async function prepare(event: FormEvent<HTMLFormElement>) {
@@ -147,13 +175,9 @@ export function EnrollmentDocumentsForm({
     setBusy("form");
     setError("");
     try {
-      const { makeEnrollmentFormPdf } = await import("@/lib/enrollment-form-pdf");
-      const pdf = await makeEnrollmentFormPdf(
-        { name: studentName, identifier: studentId, idType, course, enrollmentId },
-        fields,
-        clinical,
-      );
+      const pdf = await makePdf(fields, clinical);
       await record("form", fields);
+      setCompletedFields(administrativeSubmission(fields));
       setGeneratedForm(pdf);
       saveFile(pdf, documents.form.file);
       setProgress((current) => ({ ...current, form: true }));
@@ -170,17 +194,18 @@ export function EnrollmentDocumentsForm({
     if (busy) return;
     setError("");
     setNotice("");
-    if (document === "form") {
-      if (!generatedForm) {
-        go("Datos");
-        return;
-      }
-      saveFile(generatedForm, documents.form.file);
-      setNotice("Descarga de la ficha iniciada.");
+    if (document === "form" && !generatedForm && !completedFields) {
+      go("Datos");
       return;
     }
     setBusy(document);
     try {
+      if (document === "form") {
+        const file = generatedForm ?? await makePdf(completedFields!, {});
+        saveFile(file, documents.form.file);
+        setNotice(generatedForm ? "Descarga de la ficha iniciada." : "Copia descargada. Completa los antecedentes de salud y previsión antes de firmarla.");
+        return;
+      }
       const response = await record(document);
       saveFile(await response.blob(), documents[document].file);
       setProgress((current) => ({ ...current, [document]: true }));
@@ -207,8 +232,8 @@ export function EnrollmentDocumentsForm({
       <header className="space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
           <BrandLogo />
-          <Link className="inline-flex min-h-11 items-center gap-2 font-bold text-tenant-primary hover:underline" href={accountUrl}>
-            <ArrowLeft aria-hidden size={17} /> Volver al estado de cuenta
+          <Link className="inline-flex min-h-11 items-center gap-2 font-bold text-tenant-primary hover:underline" href={fromDocuments ? "/?section=certificates" : accountUrl}>
+            <ArrowLeft aria-hidden size={17} /> {fromDocuments ? "Volver a documentos" : "Volver al estado de cuenta"}
           </Link>
         </div>
         <div className="space-y-2">
@@ -248,7 +273,7 @@ export function EnrollmentDocumentsForm({
             const parent = (event.target as HTMLElement).closest("details");
             if (parent) parent.open = true;
           }}>
-            <p className="max-w-prose text-sm text-slate-700">Completa los campos marcados con *. Ten a mano los datos de los tutores y un contacto de emergencia. La ficha se prepara en esta pestaña.</p>
+            <p className="max-w-prose text-sm text-slate-700">Completa los campos marcados con *. Ten a mano los datos de los tutores y un contacto de emergencia. Puedes guardar los datos y retomar la ficha al volver. La previsión de salud se usa solo para armar el PDF en esta pestaña.</p>
             {administrativeGroups.map(({ title, fields: group }) => {
               const optional = !group.some(({ required }) => required);
               const body = (
@@ -285,8 +310,15 @@ export function EnrollmentDocumentsForm({
                 </details>
               ) : <div key={title} className="border-b border-slate-200 pb-5">{body}</div>;
             })}
+            {notice && <p role="status" className="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">{notice}</p>}
             {feedback}
-            <button className={primary}>Continuar a salud <ArrowRight aria-hidden size={17} /></button>
+            <div className="sticky bottom-0 -mx-4 flex flex-wrap gap-2 border-t border-slate-200 bg-white px-4 py-3 sm:-mx-6 sm:px-6">
+              <button className={`${primary} max-sm:px-3 max-sm:text-sm`} disabled={Boolean(busy)}>Continuar a salud <ArrowRight aria-hidden size={17} /></button>
+              <button type="button" className={`${secondary} max-sm:px-3 max-sm:text-sm`} disabled={Boolean(busy)} onClick={(event) => {
+                if (event.currentTarget.form) void saveDraft(readFields(event.currentTarget.form));
+              }}>{busy === "draft" ? "Guardando…" : "Guardar borrador"}</button>
+              {progress.form && <button type="button" className={secondary} disabled={Boolean(busy)} onClick={() => go("Documentos")}>Ver documentos</button>}
+            </div>
           </form>
         )}
 
@@ -354,23 +386,32 @@ export function EnrollmentDocumentsForm({
                     </div>
                   </div>
                   <button type="button" className={secondary} disabled={Boolean(busy)}
-                    aria-label={document === "form" && !generatedForm
+                    aria-label={document === "form" && !generatedForm && !completedFields
                       ? "Volver a preparar ficha" : `Descargar ${documents[document].title}`}
                     onClick={() => void download(document)}>
-                    {document === "form" && !generatedForm ? "Volver a preparar"
+                    {document === "form" && !generatedForm && !completedFields ? "Volver a preparar"
                       : busy === document ? "Preparando…" : progress[document] ? "Descargar otra vez" : "Descargar PDF"}
                   </button>
                 </li>
               ))}
             </ul>
-            <p className="text-sm text-slate-700">Si ya guardaste la ficha, usa esa copia. Para hacer una nueva al volver a esta página, completa los datos otra vez.</p>
+            {completedFields && !generatedForm && (
+              <p className="text-sm text-slate-700">La copia guardada incluye los datos administrativos. Puedes completar la salud y la previsión en papel o preparar otra copia desde el portal.</p>
+            )}
+            <button type="button" className={secondary} onClick={() => go("Datos")} disabled={Boolean(busy)}>Revisar datos y salud</button>
             {notice && <p role="status" className="rounded-lg bg-slate-100 p-3 text-sm text-slate-800">{notice}</p>}
             {feedback}
             <div className="flex flex-wrap items-center gap-3">
-              <button type="button" className={primary} disabled={!ready || Boolean(busy)} onClick={() => go("Pago")}>
-                Continuar al pago <ArrowRight aria-hidden size={17} />
-              </button>
-              {!ready && <p className="text-sm text-slate-700">Descarga los tres archivos para continuar.</p>}
+              {documentArchive ? (
+                <Link className={primary} href="/?section=certificates">Ver archivos de la familia</Link>
+              ) : (
+                <>
+                  <button type="button" className={primary} disabled={!ready || Boolean(busy)} onClick={() => go("Pago")}>
+                    Continuar al pago <ArrowRight aria-hidden size={17} />
+                  </button>
+                  {!ready && <p className="text-sm text-slate-700">Descarga los tres archivos para continuar.</p>}
+                </>
+              )}
             </div>
           </>
         )}

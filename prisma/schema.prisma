@@ -49,6 +49,8 @@ model EnrollmentDocuments {
   guardianId     String       @db.Uuid
   enrollmentId   Int
   version        String
+  draftFields    Json?
+  formFields     Json?
   formAt         DateTime?
   contractAt     DateTime?
   authorizationsAt DateTime?

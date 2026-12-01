@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { NextResponse } from "next/server";
 import { authOptions } from "@/lib/auth";
-import { syncPaymentWithEduPay } from "@/lib/edupay";
+import { paymentSyncFields, syncAuthorizedPayment } from "@/lib/payment-sync";
 import prisma from "@/lib/prisma";
 
 type RetryDetail = {
@@ -64,14 +64,7 @@ function findPendingTransactions(buyOrder?: string) {
       edupaySynced: false,
       ...(buyOrder ? { buyOrder } : {}),
     },
-    select: {
-      buyOrder: true,
-      amount: true,
-      authorizationCode: true,
-      cardLastFour: true,
-      edupayPayload: true,
-      tenantId: true,
-    },
+    select: paymentSyncFields,
   });
 }
 
@@ -84,26 +77,7 @@ async function retryTransactions(
 
   for (const transaction of transactions) {
     try {
-      const chargeIds = parseChargeIds(transaction.edupayPayload);
-      const syncResponse = await syncPaymentWithEduPay(
-        {
-          buyOrder: transaction.buyOrder,
-          amount: transaction.amount,
-          authorizationCode: transaction.authorizationCode,
-          cardNumber: transaction.cardLastFour,
-          chargeIds,
-        },
-        transaction.tenantId,
-      );
-
-      if (!syncResponse.synced) {
-        throw new Error("EduPay no confirmó la sincronización");
-      }
-
-      await prisma.transaction.update({
-        where: { buyOrder: transaction.buyOrder },
-        data: { edupaySynced: true },
-      });
+      await syncAuthorizedPayment(transaction);
 
       success += 1;
       details.push({
@@ -133,23 +107,4 @@ async function retryTransactions(
     failed,
     details,
   };
-}
-
-function parseChargeIds(payload: unknown): number[] {
-  if (!Array.isArray(payload)) {
-    throw new Error("El payload de EduPay no es un array");
-  }
-
-  const chargeIds = payload.map((id) => Number(id));
-
-  if (
-    chargeIds.length === 0 ||
-    !chargeIds.every(
-      (id) => typeof id === "number" && Number.isInteger(id),
-    )
-  ) {
-    throw new Error("El payload de EduPay contiene chargeIds inválidos");
-  }
-
-  return chargeIds;
 }

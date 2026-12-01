@@ -9,7 +9,7 @@ import {
   getEdupayTenantId,
   type EdupayStatementResponse,
 } from "@/lib/edupay";
-import { enrollmentDocumentsReady, enrollmentPaymentBlock, requiresFirstGradeDocuments } from "@/lib/enrollment-2027";
+import { enrollmentDocumentsReady, enrollmentPaymentBlock, getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
 import { loadDocumentProgress } from "@/lib/enrollment-2027.server";
 
 export default async function Home() {
@@ -38,14 +38,17 @@ async function AccountStatementContent({ guardianRut, guardianId }: {
 
   try {
     statement = await getGuardianStatement(guardianRut);
-    const enrollments = statement.students.filter(requiresFirstGradeDocuments)
-      .map((student) => student.enrollment2027!.id);
+    const enrollments = statement.students.flatMap((student) => {
+      const enrollment = getFirstGradeDocumentEnrollment(student);
+      return enrollment ? [enrollment.id] : [];
+    });
     const progress = await loadDocumentProgress(getEdupayTenantId(), guardianId, enrollments)
       .catch(() => new Map());
     statement = {
       ...statement,
       students: statement.students.map((student) => {
-        const studentProgress = progress.get(student.enrollment2027?.id ?? 0);
+        const enrollment = getFirstGradeDocumentEnrollment(student);
+        const studentProgress = enrollment ? progress.get(enrollment.id) : undefined;
         return {
           ...student,
           enrollmentDocumentsComplete: enrollmentDocumentsReady(studentProgress),

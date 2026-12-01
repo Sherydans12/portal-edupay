@@ -44,9 +44,10 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
         email: session?.user?.email ?? "",
         students: [],
       };
-  const [activeSection, setActiveSection] = useState<ActiveSection>(
-    searchParams.get("section") === "profile" ? "profile" : "account",
-  );
+  const [activeSection, setActiveSection] = useState<ActiveSection>(() => {
+    const section = searchParams.get("section");
+    return section === "profile" || section === "certificates" ? section : "account";
+  });
   const [selectedStudentId, setSelectedStudentId] = useState<string>(
     guardian.students[0]?.id ?? "",
   );
@@ -106,8 +107,8 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
     setActiveSection(section);
     const url = new URL(window.location.href);
 
-    if (section === "profile") {
-      url.searchParams.set("section", "profile");
+    if (section === "profile" || section === "certificates") {
+      url.searchParams.set("section", section);
     } else {
       url.searchParams.delete("section");
     }

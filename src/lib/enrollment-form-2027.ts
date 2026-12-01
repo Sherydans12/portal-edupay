@@ -65,6 +65,21 @@ export const healthDetails: Field[] = [
 
 export type FormValues = Record<string, string>;
 
+const submissionFields = administrativeGroups.flatMap(({ fields }) => fields)
+  .filter(({ name }) => name !== "insurance");
+
+export function administrativeSubmission(values: FormValues): FormValues {
+  return Object.fromEntries(submissionFields.flatMap(({ name }) =>
+    typeof values[name] === "string" ? [[name, values[name]]] : []));
+}
+
+export function validateAdministrativeDraft(input: unknown): input is FormValues {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return false;
+  return Object.entries(input).every(([name, value]) =>
+    submissionFields.some((field) => field.name === name) && typeof value === "string" && value.length <= 160,
+  );
+}
+
 export function validateAdministrativeForm(
   input: unknown,
   destination: "browser" | "submission" = "browser",

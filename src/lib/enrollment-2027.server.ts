@@ -1,5 +1,7 @@
 import { isAbsolute, sep } from "node:path";
+import { Prisma } from "@prisma/client";
 import prisma from "./prisma";
+import { validateAdministrativeDraft, type FormValues } from "./enrollment-form-2027";
 import { documentsVersion, type DocumentProgress } from "./enrollment-2027";
 
 export async function loadDocumentProgress(
@@ -18,27 +20,52 @@ export async function loadDocumentProgress(
   }]));
 }
 
+export async function loadEnrollmentForm(tenantId: string, guardianId: string, enrollmentId: number) {
+  const row = await prisma.enrollmentDocuments.findUnique({
+    where: { tenantId_guardianId_enrollmentId_version: { tenantId, guardianId, enrollmentId, version: documentsVersion } },
+    select: { draftFields: true, formFields: true, formAt: true, contractAt: true, authorizationsAt: true },
+  });
+  return {
+    draft: validateAdministrativeDraft(row?.draftFields) ? row.draftFields : null,
+    form: validateAdministrativeDraft(row?.formFields) ? row.formFields : null,
+    progress: {
+      form: Boolean(row?.formAt),
+      contract: Boolean(row?.contractAt),
+      authorizations: Boolean(row?.authorizationsAt),
+    },
+  };
+}
+
+export async function saveEnrollmentForm(
+  tenantId: string,
+  guardianId: string,
+  enrollmentId: number,
+  fields: FormValues,
+  complete: boolean,
+) {
+  const key = { tenantId, guardianId, enrollmentId, version: documentsVersion };
+  const changes = complete
+    ? { formFields: fields, formAt: new Date(), draftFields: Prisma.DbNull }
+    : { draftFields: fields };
+  await prisma.enrollmentDocuments.upsert({
+    where: { tenantId_guardianId_enrollmentId_version: key },
+    create: { ...key, ...changes },
+    update: changes,
+  });
+}
+
 export async function markDocument(
   tenantId: string,
   guardianId: string,
   enrollmentId: number,
-  document: keyof DocumentProgress,
+  document: keyof Omit<DocumentProgress, "form">,
 ) {
   const key = { tenantId, guardianId, enrollmentId, version: documentsVersion };
   const stamps = {
-    form: "formAt",
     contract: "contractAt",
     authorizations: "authorizationsAt",
   } as const;
   const timestamp = { [stamps[document]]: new Date() };
-  if (document === "form") {
-    await prisma.enrollmentDocuments.upsert({
-      where: { tenantId_guardianId_enrollmentId_version: key },
-      create: { ...key, ...timestamp },
-      update: timestamp,
-    });
-    return true;
-  }
   const result = await prisma.enrollmentDocuments.updateMany({
     where: { ...key, formAt: { not: null } },
     data: timestamp,

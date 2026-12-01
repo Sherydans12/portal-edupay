@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { administrativeGroups, validateAdministrativeForm } from "./enrollment-form-2027";
-import { enrollmentPaymentBlock, enrollmentPaymentState, requiresFirstGradeDocuments } from "./enrollment-2027";
+import { administrativeGroups, administrativeSubmission, validateAdministrativeDraft, validateAdministrativeForm } from "./enrollment-form-2027";
+import { enrollmentPaymentBlock, enrollmentPaymentState, getFirstGradeDocumentEnrollment, requiresFirstGradeDocuments } from "./enrollment-2027";
 import type { EdupayInstallment, EdupayStudent } from "./edupay";
 
 const fee: EdupayInstallment = {
@@ -17,6 +17,7 @@ const newStudent: EdupayStudent = {
 
 test("requires all document milestones for a newly enrolled first-grade student", () => {
   assert.equal(requiresFirstGradeDocuments(newStudent), true);
+  assert.equal(requiresFirstGradeDocuments({ ...newStudent, enrollment2027: { ...newStudent.enrollment2027!, returning: true } }), false);
   assert.match(enrollmentPaymentBlock(newStudent, fee, undefined) ?? "", /documentos/);
   assert.match(enrollmentPaymentBlock(newStudent, fee, { form: true, contract: true, authorizations: false }) ?? "", /documentos/);
   assert.equal(enrollmentPaymentBlock(newStudent, fee, { form: true, contract: true, authorizations: true }), null);
@@ -50,4 +51,24 @@ test("accepts administrative data and rejects clinical fields in the submitted p
   assert.equal(validateAdministrativeForm({ ...fields, chronic: "Sí" }, "submission"), false);
   assert.equal(validateAdministrativeForm({ ...fields, insurance: "Prueba" }, "submission"), false);
   assert.equal(validateAdministrativeForm({ ...fields, siblings: "1" }, "submission"), false);
+});
+
+test("keeps documents for a historical admission without opening its checkout", () => {
+  const historical = {
+    ...newStudent,
+    enrollment2027: undefined,
+    historicalEnrollment2027: newStudent.enrollment2027,
+  };
+  assert.equal(getFirstGradeDocumentEnrollment(historical)?.id, newStudent.enrollment2027?.id);
+  assert.equal(requiresFirstGradeDocuments(historical), false);
+  assert.equal(enrollmentPaymentState(historical), "inactive");
+  assert.match(enrollmentPaymentBlock(historical, fee, undefined) ?? "", /Sin confirmación/);
+});
+
+test("accepts an incomplete administrative draft and excludes private health data", () => {
+  const fields = { address: "Casa de prueba", insurance: "Privado", chronic: "No" };
+  assert.deepEqual(administrativeSubmission(fields), { address: "Casa de prueba" });
+  assert.equal(validateAdministrativeDraft({ address: "Casa de prueba" }), true);
+  assert.equal(validateAdministrativeDraft(fields), false);
+  assert.equal(validateAdministrativeDraft({ address: "a".repeat(161) }), false);
 });
