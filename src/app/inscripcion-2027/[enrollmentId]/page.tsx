@@ -3,12 +3,12 @@ import { notFound, redirect } from "next/navigation";
 import { EnrollmentDocumentsForm } from "@/components/documents/EnrollmentDocumentsForm";
 import { authOptions } from "@/lib/auth";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
-import { enrollmentAccountUrl, enrollmentPaymentState, getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
+import { enrollmentAccountUrl, enrollmentPaymentState, getAdmissionDocumentEnrollment } from "@/lib/enrollment-2027";
 import { loadEnrollmentForm } from "@/lib/enrollment-2027.server";
 
 export const dynamic = "force-dynamic";
 
-export default async function FirstGradeEnrollment({
+export default async function NewStudentEnrollment({
   params,
   searchParams,
 }: { params: Promise<{ enrollmentId: string }>; searchParams: Promise<{ from?: string }> }) {
@@ -21,8 +21,8 @@ export default async function FirstGradeEnrollment({
   if (!/^[1-9]\d{0,9}$/.test(rawId)) notFound();
   const enrollmentId = Number(rawId);
   const statement = await getGuardianStatement(session.user.rut);
-  const student = statement.students.find((item) => getFirstGradeDocumentEnrollment(item)?.id === enrollmentId);
-  const enrollment = student && getFirstGradeDocumentEnrollment(student);
+  const student = statement.students.find((item) => getAdmissionDocumentEnrollment(item)?.id === enrollmentId);
+  const enrollment = student && getAdmissionDocumentEnrollment(student);
   if (!student || !enrollment) notFound();
   const fromDocuments = (await searchParams).from === "documents";
   const { draft, form, progress } = await loadEnrollmentForm(tenantId, session.user.id, enrollmentId);

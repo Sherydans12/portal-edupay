@@ -31,20 +31,18 @@ export function enrollmentAccountUrl(enrollmentId: number) {
   return `/?year=2027#matricula-${enrollmentId}`;
 }
 
-function isFirstGradeAdmission(enrollment: Enrollment2027 | undefined) {
-  if (!enrollment || enrollment.returning || typeof enrollment.course !== "string") return false;
-  const course = enrollment.course
-    .normalize("NFD").replace(/\p{M}/gu, "").toLowerCase().trim();
-  return /^(?:1[.\sº°o]*|primero\s+)\s*basico(?:\b|[a-z]$)/.test(course);
+function isNewAdmission(enrollment: Enrollment2027 | undefined) {
+  return enrollment?.returning === false &&
+    typeof enrollment.course === "string" && enrollment.course.trim().length > 0;
 }
 
-export function requiresFirstGradeDocuments(student: EdupayStudent) {
-  return isFirstGradeAdmission(student.enrollment2027);
+export function requiresAdmissionDocuments(student: EdupayStudent) {
+  return isNewAdmission(student.enrollment2027);
 }
 
-export function getFirstGradeDocumentEnrollment(student: EdupayStudent) {
+export function getAdmissionDocumentEnrollment(student: EdupayStudent) {
   const enrollment = student.enrollment2027 ?? student.historicalEnrollment2027;
-  return isFirstGradeAdmission(enrollment) ? enrollment : undefined;
+  return isNewAdmission(enrollment) ? enrollment : undefined;
 }
 
 export function is2027EnrollmentFee(installment: EdupayInstallment) {
@@ -69,9 +67,9 @@ export function enrollmentPaymentBlock(
     return "Sin confirmación de la matrícula 2027";
   }
   if (enrollment.priorBalance > 0) return "Saldo 2026 pendiente";
-  if (requiresFirstGradeDocuments(student)
+  if (requiresAdmissionDocuments(student)
       && !enrollmentDocumentsReady(progress)) {
-    return "Completa los documentos de 1.º básico";
+    return "Completa los documentos de matrícula";
   }
   return null;
 }

@@ -237,7 +237,7 @@ export function EnrollmentDocumentsForm({
           </Link>
         </div>
         <div className="space-y-2">
-          <h1 className="text-2xl font-extrabold tracking-tight text-tenant-primary sm:text-3xl">Matrícula de 1.º básico 2027</h1>
+          <h1 className="text-2xl font-extrabold tracking-tight text-tenant-primary sm:text-3xl">Matrícula 2027</h1>
           <p className="text-sm font-bold text-slate-700">{studentName} · {course}</p>
           <p className="max-w-prose text-sm text-slate-700">
             {ready

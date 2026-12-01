@@ -1,7 +1,7 @@
 import { getServerSession } from "next-auth";
 import { authOptions } from "@/lib/auth";
 import { getEdupayTenantId, getGuardianStatement } from "@/lib/edupay";
-import { getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
+import { getAdmissionDocumentEnrollment } from "@/lib/enrollment-2027";
 import { markDocument, printDocuments, readPrintDocument, saveEnrollmentForm } from "@/lib/enrollment-2027.server";
 import { validateAdministrativeDraft, validateAdministrativeForm } from "@/lib/enrollment-form-2027";
 
@@ -39,7 +39,7 @@ export async function POST(
   try {
     const statement = await getGuardianStatement(session.user.rut);
     const ownsEnrollment = statement.students.some((student) =>
-      getFirstGradeDocumentEnrollment(student)?.id === enrollmentId,
+      getAdmissionDocumentEnrollment(student)?.id === enrollmentId,
     );
     if (!ownsEnrollment) return new Response(null, { status: 404, headers: noStore });
     if (document === "form" || document === "draft") {

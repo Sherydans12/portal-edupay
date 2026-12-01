@@ -5,6 +5,7 @@ import {
   formatGuardianRut,
   getEdupayTenantId,
   getGuardianProfile,
+  getGuardianStatement,
 } from "@/lib/edupay";
 import { sendRegistrationCode } from "@/lib/mailer";
 import { validatePortalPassword } from "@/lib/password";
@@ -118,6 +119,14 @@ export async function POST(request: NextRequest) {
       select: { id: true },
     });
     if (existingGuardian) return existingAccount();
+
+    const statement = await getGuardianStatement(rut);
+    if (!statement.students.length) {
+      return NextResponse.json(
+        { error: "Comunícate con el colegio para revisar la asociación de tu RUT con el estudiante." },
+        { status: 400 },
+      );
+    }
 
     if (!isConfirmation) {
       const verification = createRegistrationCode(registration, secret);

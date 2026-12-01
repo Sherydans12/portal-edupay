@@ -1,6 +1,6 @@
 # Inscripción y renovación 2027
 
-El apoderado se registra en el Portal con su RUT ya vinculado al alumno en BL-002. **Ingreso a 1.º básico 2027** aparece para matrículas activas en ese nivel sin historial de matrícula 2026. El estado de cuenta sigue mostrando el cargo pendiente de pago. Para renovaciones, BL-002 informa por alumno el saldo de los cargos vigentes asociados a 2026, incluso los que todavía no vencen. Webpay revalida ese dato al crear la orden de matrícula 2027.
+El apoderado se registra en el Portal con su RUT ya vinculado al alumno en BL-002. **Ingreso al colegio en 2027** aparece para matrículas activas de cualquier curso si BL-002 informa que el alumno es nuevo. BL-002 determina la renovación a partir del historial de matrícula o el saldo de 2026. El estado de cuenta sigue mostrando el cargo pendiente de pago. Para renovaciones, BL-002 informa por alumno el saldo de los cargos vigentes asociados a 2026, incluso los que todavía no vencen. Webpay revalida ese dato al crear la orden de matrícula 2027.
 
 ## Paso a paso para los apoderados
 
@@ -23,7 +23,11 @@ El Portal conserva el borrador administrativo, la ficha administrativa completa 
 
 ## Pagos presenciales
 
-En BL-002, usa **Registrar pago** y selecciona el cargo **Matrícula** del alumno en el año 2027. El Portal consulta a BL-002 al cargar el estado de cuenta y vuelve a consultar al iniciar un pago en línea. Cuando el cargo está totalmente pagado, queda en el historial y deja de estar disponible para pagar. Si el pago es parcial, el Portal muestra el saldo restante. Los documentos de 1.º básico siguen disponibles.
+En BL-002, usa **Registrar pago** y selecciona el cargo **Matrícula** del alumno en el año 2027. El Portal consulta a BL-002 al cargar el estado de cuenta y vuelve a consultar al iniciar un pago en línea. Cuando el cargo está totalmente pagado, queda en el historial y deja de estar disponible para pagar. Si el pago es parcial, el Portal muestra el saldo restante. Los documentos de ingreso siguen disponibles.
+
+## Confirmación en Académico
+
+Académico consulta a BL-002 cada 30 segundos para los colegios y años configurados en `ACADEMIC_ENROLLMENT_PAYMENT_SCOPES`. Un pago total aplicado al cargo identificado de una matrícula vinculada por su ID canónico confirma la matrícula. Un abono la mantiene pendiente. Si se anula el pago luego de la confirmación, Académico marca **Pago para revisión** y el alumno mantiene el acceso mientras Administración lo revisa.
 
 ## Activación
 

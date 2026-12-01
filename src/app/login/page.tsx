@@ -1,5 +1,6 @@
 import { getServerSession } from "next-auth";
 import { redirect } from "next/navigation";
+import { AuthPageLayout } from "@/components/auth/AuthPageLayout";
 import { LoginForm } from "@/components/auth/LoginForm";
 import { authOptions } from "@/lib/auth";
 
@@ -14,5 +15,9 @@ export default async function LoginPage() {
     redirect("/");
   }
 
-  return <LoginForm />;
+  return (
+    <AuthPageLayout>
+      <LoginForm />
+    </AuthPageLayout>
+  );
 }

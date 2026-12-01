@@ -15,7 +15,7 @@ import { useState } from "react";
 import toast from "react-hot-toast";
 import { generateCertificate } from "@/lib/pdfGenerator";
 import type { EdupayStudent } from "@/lib/edupay";
-import { getFirstGradeDocumentEnrollment } from "@/lib/enrollment-2027";
+import { getAdmissionDocumentEnrollment } from "@/lib/enrollment-2027";
 
 type CertificatesManagerProps = {
   students: EdupayStudent[];
@@ -94,7 +94,7 @@ export function CertificatesManager({
       ) : (
         <div className="mt-6 space-y-5">
           {students.map((student) => {
-            const enrollment = getFirstGradeDocumentEnrollment(student);
+            const enrollment = getAdmissionDocumentEnrollment(student);
             const hasDebt = student.installments.some(
               (installment) => installment.status !== "PAGADO",
             );
