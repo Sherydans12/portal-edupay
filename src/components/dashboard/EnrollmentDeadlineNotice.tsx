@@ -1,7 +1,8 @@
 "use client";
 
-import { CalendarDays } from "lucide-react";
+import { CalendarDays, CreditCard, Wallet } from "lucide-react";
 import { useEffect, useRef } from "react";
+import styles from "./EnrollmentDeadlineNotice.module.css";
 
 const noticeEndsAt = Date.parse("2026-12-19T00:00:00-03:00");
 
@@ -34,7 +35,7 @@ export function EnrollmentDeadlineNotice({ guardianId }: { guardianId: string })
       ref={dialogRef}
       aria-labelledby="enrollment-deadline-title"
       onClose={markDismissed}
-      className="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_28px_64px_-24px_#14224c90] backdrop:bg-slate-950/60"
+      className={`${styles.notice} fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-2xl border border-slate-200 bg-white text-slate-900 shadow-[0_28px_64px_-24px_#14224c90] backdrop:bg-slate-950/60`}
     >
       <form method="dialog" className="p-5 sm:p-7">
         <div className="flex items-start gap-3">
@@ -57,7 +58,24 @@ export function EnrollmentDeadlineNotice({ guardianId }: { guardianId: string })
           <p className="mt-1 text-sm leading-6">
             Paga el año escolar completo con <strong>7% de descuento y matrícula sin costo</strong>.
           </p>
-          <p className="mt-2 text-sm leading-6">Para acceder a esta promoción, paga directamente en el colegio.</p>
+          <p className="mt-2 text-sm leading-6">Disponible al pagar directamente en el colegio.</p>
+        </section>
+
+        <section aria-labelledby="in-person-payment-title" className="mt-5">
+          <h3 id="in-person-payment-title" className="text-sm font-bold">Medios de pago en el colegio</h3>
+          <ul className="mt-2.5 space-y-2.5 text-sm leading-5 text-slate-700">
+            <li className="flex items-start gap-2.5">
+              <CreditCard size={18} className="mt-px shrink-0 text-tenant-primary" aria-hidden="true" />
+              <span>
+                Tarjetas de crédito y débito en la máquina Transbank.
+                <span className="block text-slate-600">Con crédito, consulta las cuotas disponibles.</span>
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <Wallet size={18} className="mt-px shrink-0 text-tenant-primary" aria-hidden="true" />
+              <span>Efectivo, transferencia bancaria o cheque.</span>
+            </li>
+          </ul>
         </section>
 
         <button
