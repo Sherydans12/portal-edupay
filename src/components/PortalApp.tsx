@@ -11,6 +11,7 @@ import {
   getDebt,
 } from "@/components/dashboard/AccountStatement";
 import { CertificatesManager } from "@/components/dashboard/CertificatesManager";
+import { EnrollmentDeadlineNotice } from "@/components/dashboard/EnrollmentDeadlineNotice";
 import { PaymentHistory } from "@/components/dashboard/PaymentHistory";
 import { DashboardLayout } from "@/components/layout/DashboardLayout";
 import { WebpayRedirectForm } from "@/components/payments/WebpayRedirectForm";
@@ -259,6 +260,7 @@ export function PortalApp({ statement, guardianRut }: PortalAppProps) {
 
   return (
     <>
+      {session?.user.role === "GUARDIAN" && <EnrollmentDeadlineNotice guardianId={session.user.id} />}
       {isCreatingTransaction && (
         <WebpayRedirectForm
           url={webpayRedirect?.url}
