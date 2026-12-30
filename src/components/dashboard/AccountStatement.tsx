@@ -469,12 +469,13 @@ function ListAmount({ installment: { pricing } }: { installment: Installment }) 
 
 function PricingNote({ installment }: { installment: Installment }) {
   const { pricing, paidAmount = 0, status } = installment;
-  if (!pricing) return null;
+  const partial = status !== "PAGADO" && paidAmount > 0;
+  if (!pricing && !partial) return null;
 
   return (
     <span className="mt-1 block text-sm font-semibold text-emerald-800">
-      {isCovered(installment) ? describeCoverage(pricing) : describeDiscount(pricing)}
-      {status !== "PAGADO" && paidAmount > 0 && (
+      {pricing && (isCovered(installment) ? describeCoverage(pricing) : describeDiscount(pricing))}
+      {partial && (
         <span className="block text-slate-700">
           Abonado {formatCurrency(paidAmount)} de {formatCurrency(getBilledAmount(installment))}
         </span>

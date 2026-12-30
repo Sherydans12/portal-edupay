@@ -27,7 +27,8 @@ El registro compara el RUT y el correo ingresados con `GET /api/v1/portal/guardi
 
 BL-002 calcula los descuentos y el portal los muestra. `amount` es lo que se debe. `listAmount` es informativo y no entra en ningún total por pagar ni en el cobro de Webpay, que usa `outstandingAmount`.
 
-- Con descuento se muestran el monto normal tachado, el monto a pagar y el motivo con su porcentaje. Si hay un abono, también cuánto se ha abonado.
+- Con descuento se muestran el monto normal tachado, el monto a pagar y el motivo con su porcentaje.
+- Si la cuota tiene un abono recibido en el colegio, con o sin descuento, se muestra cuánto se ha abonado y del total de la cuota. El portal cobra siempre el saldo completo: no ofrece pagar una parte.
 - Una cuota `PAGADO` en $0 con `pricing` está cubierta por la promoción o por una beca. Cuenta como al día para el certificado y la matrícula. No es un pago: no tiene casilla ni comprobante y no suma en el historial.
 - El resumen de cada alumno y año cumple: valor normal − descuentos − pagado = total a pagar.
 
