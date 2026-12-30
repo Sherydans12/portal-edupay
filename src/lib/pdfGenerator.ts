@@ -259,8 +259,6 @@ export async function generateReceipt(
   isAuthorized: boolean,
   details: ReceiptPdfDetails = {},
 ) {
-  const logoDataUrl = await getInstitutionLogoDataUrl();
-  const doc = new jsPDF({ unit: "mm", format: "a4" });
   const issuedAt = new Intl.DateTimeFormat(locale, {
     day: "2-digit",
     month: "long",
@@ -271,58 +269,6 @@ export async function generateReceipt(
     timeZone: "America/Santiago",
   }).format(new Date(paymentDate));
   const authCode = authorizationCode ?? "No disponible";
-  const documentId = `PAGO-${safeFilePart(buyOrder).toUpperCase()}`;
-  const statusColor: [number, number, number] = isAuthorized
-    ? [4, 120, 87]
-    : [190, 18, 60];
-  const statusBackground: [number, number, number] = isAuthorized
-    ? [236, 253, 245]
-    : [255, 241, 242];
-  const statusBorder: [number, number, number] = isAuthorized
-    ? [167, 243, 208]
-    : [254, 205, 211];
-  const items =
-    details.items && details.items.length > 0
-      ? details.items
-      : [
-          {
-            studentName: "Detalle no disponible",
-            concept: "Pago de mensualidad",
-            month: "-",
-            amount,
-          },
-        ];
-
-  doc.setProperties({
-    title: `Comprobante de pago ${buyOrder}`,
-    subject: "Respaldo de pago procesado mediante Webpay Plus",
-    author: "Colegio Conquistadores",
-    creator: "Portal de Pagos Colegio Conquistadores",
-  });
-  addInstitutionalHeader(
-    doc,
-    logoDataUrl,
-    "Comprobante de pago",
-    "Colegio Conquistadores",
-  );
-
-  doc.setFillColor(...statusBackground);
-  doc.setDrawColor(...statusBorder);
-  doc.roundedRect(15, 50, 180, 27, 3, 3, "FD");
-  doc.setTextColor(...statusColor);
-  doc.setFont("helvetica", "bold");
-  doc.setFontSize(12);
-  doc.text(isAuthorized ? "Pago autorizado" : "Pago no completado", 24, 61);
-  doc.setFont("helvetica", "normal");
-  doc.setFontSize(9);
-  doc.text(
-    isAuthorized
-      ? "Transbank confirmó correctamente esta operación."
-      : "Transbank no autorizó esta operación.",
-    24,
-    68,
-  );
-
   const cardLabel = details.cardLastFour
     ? `**** ${details.cardLastFour}`
     : "No disponible";
@@ -335,18 +281,157 @@ export async function generateReceipt(
             details.installmentsNumber === 1 ? "cuota" : "cuotas"
           }`
         : "Sin cuotas";
-  const rows = [
-    ["Fecha y hora", issuedAt],
-    ["Medio de pago", "Webpay Plus"],
-    ["Últimos 4 dígitos", cardLabel],
-    ["Orden de compra", buyOrder],
-    ["Código de autorización", authCode],
-    ["Cuotas de la tarjeta", cardInstallments],
-  ];
+
+  await savePaymentDocument({
+    title: `Comprobante de pago ${buyOrder}`,
+    subject: "Respaldo de pago procesado mediante Webpay Plus",
+    documentType: "Comprobante de pago",
+    documentId: `PAGO-${safeFilePart(buyOrder).toUpperCase()}`,
+    fileName: `comprobante_pago_${safeFilePart(buyOrder)}.pdf`,
+    isAuthorized,
+    statusTitle: isAuthorized ? "Pago autorizado" : "Pago no completado",
+    statusText: isAuthorized
+      ? "Transbank confirmó correctamente esta operación."
+      : "Transbank no autorizó esta operación.",
+    rows: [
+      ["Fecha y hora", issuedAt],
+      ["Medio de pago", "Webpay Plus"],
+      ["Últimos 4 dígitos", cardLabel],
+      ["Orden de compra", buyOrder],
+      ["Código de autorización", authCode],
+      ["Cuotas de la tarjeta", cardInstallments],
+    ],
+    itemsText: "Cuotas incluidas en esta operación.",
+    items:
+      details.items && details.items.length > 0
+        ? details.items
+        : [
+            {
+              studentName: "Detalle no disponible",
+              concept: "Pago de mensualidad",
+              month: "-",
+              amount,
+            },
+          ],
+    amount,
+    disclaimer:
+      "Este comprobante respalda la operación electrónica y no reemplaza la documentación tributaria que corresponda.",
+  });
+}
+
+export type PaymentRecordPdf = {
+  paymentId: number;
+  statusTitle: string;
+  statusText: string;
+  methodLabel: string;
+  paymentDate: string;
+  item: ReceiptPdfItem;
+  disclaimer: string;
+};
+
+/** Constancia de un pago sin transacción en el portal: no lleva orden ni código. */
+export async function generatePaymentRecord({
+  paymentId,
+  statusTitle,
+  statusText,
+  methodLabel,
+  paymentDate,
+  item,
+  disclaimer,
+}: PaymentRecordPdf) {
+  await savePaymentDocument({
+    title: "Constancia de pago",
+    subject: `Constancia de un pago registrado por el colegio (${methodLabel})`,
+    documentType: "Constancia de pago",
+    documentId: `CONSTANCIA-${paymentId}`,
+    fileName: `constancia_pago_${paymentId}.pdf`,
+    isAuthorized: true,
+    statusTitle,
+    statusText,
+    rows: [
+      ["Fecha de pago", paymentDate],
+      ["Medio de pago", methodLabel],
+    ],
+    itemsText: "Cuota a la que se aplicó este pago.",
+    items: [item],
+    amount: item.amount,
+    disclaimer,
+  });
+}
+
+type PaymentDocument = {
+  title: string;
+  subject: string;
+  documentType: string;
+  documentId: string;
+  fileName: string;
+  isAuthorized: boolean;
+  statusTitle: string;
+  statusText: string;
+  rows: Array<[label: string, value: string]>;
+  itemsText: string;
+  items: ReceiptPdfItem[];
+  amount: number;
+  disclaimer: string;
+};
+
+async function savePaymentDocument({
+  title,
+  subject,
+  documentType,
+  documentId,
+  fileName,
+  isAuthorized,
+  statusTitle,
+  statusText,
+  rows,
+  itemsText,
+  items,
+  amount,
+  disclaimer,
+}: PaymentDocument) {
+  const logoDataUrl = await getInstitutionLogoDataUrl();
+  const doc = new jsPDF({ unit: "mm", format: "a4" });
+  const statusColor: [number, number, number] = isAuthorized
+    ? [4, 120, 87]
+    : [190, 18, 60];
+  const statusBackground: [number, number, number] = isAuthorized
+    ? [236, 253, 245]
+    : [255, 241, 242];
+  const statusBorder: [number, number, number] = isAuthorized
+    ? [167, 243, 208]
+    : [254, 205, 211];
+
+  doc.setProperties({
+    title,
+    subject,
+    author: "Colegio Conquistadores",
+    creator: "Portal de Pagos Colegio Conquistadores",
+  });
+  addInstitutionalHeader(
+    doc,
+    logoDataUrl,
+    documentType,
+    "Colegio Conquistadores",
+  );
+
+  doc.setFillColor(...statusBackground);
+  doc.setDrawColor(...statusBorder);
+  doc.roundedRect(15, 50, 180, 27, 3, 3, "FD");
+  doc.setTextColor(...statusColor);
+  doc.setFont("helvetica", "bold");
+  doc.setFontSize(12);
+  doc.text(statusTitle, 24, 61);
+  doc.setFont("helvetica", "normal");
+  doc.setFontSize(9);
+  doc.text(statusText, 24, 68);
+
+  const rowsPerColumn = Math.ceil(rows.length / 2);
+  const detailsEndY = 83 + rowsPerColumn * 18;
 
   rows.forEach(([label, value], index) => {
-    const column = index < 3 ? 0 : 1;
-    const row = index % 3;
+    const column = index < rowsPerColumn ? 0 : 1;
+    const row = index % rowsPerColumn;
     const x = column === 0 ? 20 : 109;
     const y = 93 + row * 18;
 
@@ -361,19 +446,19 @@ export async function generateReceipt(
   });
 
   doc.setDrawColor(...slate200);
-  doc.line(105, 86, 105, 137);
+  doc.line(105, 86, 105, detailsEndY);
 
   doc.setTextColor(...tenantPrimary);
   doc.setFont("helvetica", "bold");
   doc.setFontSize(13);
-  doc.text("Detalle del pago", 15, 151);
+  doc.text("Detalle del pago", 15, detailsEndY + 14);
   doc.setTextColor(...slate600);
   doc.setFont("helvetica", "normal");
   doc.setFontSize(9);
-  doc.text("Cuotas incluidas en esta operación.", 15, 158);
+  doc.text(itemsText, 15, detailsEndY + 21);
 
   autoTable(doc, {
-    startY: 164,
+    startY: detailsEndY + 27,
     margin: { top: 50, left: 15, right: 15, bottom: 36 },
     head: [["Estudiante", "Concepto", "Mes", "Monto"]],
     body: items.map((item) => [
@@ -407,7 +492,7 @@ export async function generateReceipt(
       addInstitutionalHeader(
         doc,
         logoDataUrl,
-        "Comprobante de pago",
+        documentType,
         "Colegio Conquistadores",
       );
     },
@@ -419,14 +504,14 @@ export async function generateReceipt(
         lastAutoTable?: { finalY?: number };
       }
     ).lastAutoTable?.finalY ?? 190;
-  let totalY = Math.max(lastTableY + 10, 205);
+  let totalY = Math.max(lastTableY + 10, detailsEndY + 68);
 
   if (totalY > 238) {
     doc.addPage();
     addInstitutionalHeader(
       doc,
       logoDataUrl,
-      "Comprobante de pago",
+      documentType,
       "Colegio Conquistadores",
     );
     totalY = 55;
@@ -447,12 +532,12 @@ export async function generateReceipt(
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.text(
-    "Este comprobante respalda la operación electrónica y no reemplaza la documentación tributaria que corresponda.",
+    disclaimer,
     105,
     disclaimerY,
     { align: "center", maxWidth: 170 },
   );
 
   addDocumentFooter(doc, documentId);
-  doc.save(`comprobante_pago_${safeFilePart(buyOrder)}.pdf`);
+  doc.save(fileName);
 }

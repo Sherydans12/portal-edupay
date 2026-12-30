@@ -1,4 +1,50 @@
+import { getDemoDiscountStatement } from "./edupay-demo-discounts";
+
 export type EdupayInstallmentStatus = "PAGADO" | "VENCIDO" | "POR_VENCER";
+
+/** Descuento calculado por BL-002 (ADR-0035). El portal solo lo muestra. */
+export interface EdupayPricing {
+  /** Monto normal. Informativo: nunca entra en un total por pagar. */
+  listAmount: number;
+  discountAmount: number;
+  percent: number;
+  name: string;
+  isPromotion: boolean;
+}
+
+export type EdupayPaymentMethod =
+  | "CASH"
+  | "DEBIT"
+  | "CREDIT"
+  | "CHECK"
+  | "TRANSFER"
+  | "WEBPAY";
+
+export interface EdupayPayment {
+  id: number;
+  amount: number;
+  method: EdupayPaymentMethod;
+  paymentDate: string;
+  /** Lo agrega el servidor del portal desde su propia tabla `Transaction`. */
+  portalReceipt?: PortalReceipt;
+}
+
+/** Datos reales de una transacción Webpay iniciada en el portal. */
+export interface PortalReceipt {
+  buyOrder: string;
+  authorizationCode: string | null;
+  cardLastFour: string | null;
+  installmentsNumber: number | null;
+  paidAt: string;
+  amount: number;
+  items: Array<{
+    installmentId: number;
+    studentName: string;
+    concept: string;
+    month: string;
+    amount: number;
+  }>;
+}
 
 export interface EdupayInstallment {
   id: number;
@@ -10,10 +56,13 @@ export interface EdupayInstallment {
   paymentBlock?: string;
   concept?: string;
   status: EdupayInstallmentStatus;
+  /** Total si está pagada; saldo si no lo está. */
   amount: number;
-  paidAt?: string;
-  purchaseOrder?: string;
-  authorizationCode?: string;
+  /** Lo abonado hasta ahora, según BL-002. */
+  paidAmount?: number;
+  /** Solo viene cuando la cuota tiene un descuento. */
+  pricing?: EdupayPricing;
+  payments?: EdupayPayment[];
 }
 
 export interface EdupayStudent {
@@ -58,6 +107,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
   const guardianRut = formatGuardianRut(rut);
   const isRoberto = guardianRut === "11.111.111-1";
 
+  if (guardianRut === "22.222.222-2") {
+    return getDemoDiscountStatement(guardianRut);
+  }
+
   if (isRoberto) {
     return {
       guardian: {
@@ -79,9 +132,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
               dueDate: "2026-03-10",
               status: "PAGADO",
               amount: 125000,
-              paidAt: "2026-03-08",
-              purchaseOrder: "OC-26030901",
-              authorizationCode: "AUTH-112233",
+              paidAmount: 125000,
+              payments: [
+                { id: 1101, amount: 125000, method: "WEBPAY", paymentDate: "2026-03-08T15:30:00.000Z" },
+              ],
             },
             {
               id: 202,
@@ -89,9 +143,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
               dueDate: "2026-04-10",
               status: "PAGADO",
               amount: 125000,
-              paidAt: "2026-04-07",
-              purchaseOrder: "OC-26041002",
-              authorizationCode: "AUTH-445566",
+              paidAmount: 125000,
+              payments: [
+                { id: 1102, amount: 125000, method: "WEBPAY", paymentDate: "2026-04-07T15:30:00.000Z" },
+              ],
             },
             {
               id: 203,
@@ -99,9 +154,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
               dueDate: "2026-05-10",
               status: "PAGADO",
               amount: 125000,
-              paidAt: "2026-05-08",
-              purchaseOrder: "OC-26050903",
-              authorizationCode: "AUTH-778899",
+              paidAmount: 125000,
+              payments: [
+                { id: 1103, amount: 125000, method: "WEBPAY", paymentDate: "2026-05-08T15:30:00.000Z" },
+              ],
             },
           ],
         },
@@ -129,9 +185,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
             dueDate: "2026-03-10",
             status: "PAGADO",
             amount: 162000,
-            paidAt: "2026-03-07",
-            purchaseOrder: "OC-26030701",
-            authorizationCode: "AUTH-349821",
+            paidAmount: 162000,
+            payments: [
+              { id: 1001, amount: 162000, method: "WEBPAY", paymentDate: "2026-03-07T15:30:00.000Z" },
+            ],
           },
           {
             id: 102,
@@ -161,9 +218,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
             dueDate: "2026-03-10",
             status: "PAGADO",
             amount: 138000,
-            paidAt: "2026-03-09",
-            purchaseOrder: "OC-26030503",
-            authorizationCode: "AUTH-840221",
+            paidAmount: 138000,
+            payments: [
+              { id: 1004, amount: 138000, method: "WEBPAY", paymentDate: "2026-03-09T15:30:00.000Z" },
+            ],
           },
           {
             id: 105,
@@ -176,6 +234,10 @@ function getDemoGuardianStatement(rut: string): EdupayStatementResponse {
       },
     ],
   };
+}
+
+function getDemoGuardianId(rut: string) {
+  return { "111111111": 2, "222222222": 3 }[normalizeRut(rut)] ?? 1;
 }
 
 export interface EdupayPaymentSyncResponse {
@@ -216,7 +278,7 @@ export class EdupayApiError extends Error {
   }
 }
 
-type EdupayRawStatementResponse = {
+export type EdupayRawStatementResponse = {
   guardian: {
     rut: string;
     name: string;
@@ -243,6 +305,8 @@ type EdupayRawStatementResponse = {
       paidAmount: number;
       outstandingAmount: number;
       status: "PAGADO" | "VENCIDO" | "PENDIENTE";
+      pricing?: EdupayPricing | null;
+      payments?: Array<Pick<EdupayPayment, "id" | "amount" | "method" | "paymentDate">> | null;
     }>;
   }>;
 };
@@ -365,7 +429,7 @@ export function getGuardianProfile(
 
     return Promise.resolve({
       exists: true,
-      id: normalizeRut(rut) === "111111111" ? 2 : 1,
+      id: getDemoGuardianId(rut),
       rut: statement.guardian.rut,
       name: statement.guardian.name,
       email: statement.guardian.email,
@@ -391,7 +455,7 @@ export function updateGuardianEmailInEduPay(
 
     return Promise.resolve({
       exists: true,
-      id: normalizeRut(rut) === "111111111" ? 2 : 1,
+      id: getDemoGuardianId(rut),
       rut: statement.guardian.rut,
       name: statement.guardian.name,
       email,
@@ -421,7 +485,13 @@ export function getGuardianStatement(
 
   return edupayFetch<EdupayRawStatementResponse>(
     `/api/v1/portal/guardian/${encodeURIComponent(rut)}/statement`,
-  ).then((statement) => ({
+  ).then(mapGuardianStatement);
+}
+
+export function mapGuardianStatement(
+  statement: EdupayRawStatementResponse,
+): EdupayStatementResponse {
+  return {
     guardian: {
       id: statement.guardian.rut,
       name: statement.guardian.name,
@@ -451,9 +521,19 @@ export function getGuardianStatement(
           installment.status === "PAGADO"
             ? installment.amount
             : installment.outstandingAmount,
+        paidAmount: installment.paidAmount,
+        pricing: installment.pricing ?? undefined,
+        payments: (installment.payments ?? []).map(
+          ({ id, amount, method, paymentDate }) => ({
+            id,
+            amount,
+            method,
+            paymentDate,
+          }),
+        ),
       })),
     })),
-  }));
+  };
 }
 
 export function syncPaymentWithEduPay(

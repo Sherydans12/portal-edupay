@@ -11,6 +11,7 @@ import {
 } from "@/lib/edupay";
 import { enrollmentDocumentsReady, enrollmentPaymentBlock, getAdmissionDocumentEnrollment } from "@/lib/enrollment-2027";
 import { loadDocumentProgress } from "@/lib/enrollment-2027.server";
+import { attachPortalReceipts } from "@/lib/portal-receipts.server";
 
 export default async function Home() {
   const session = await getServerSession(authOptions);
@@ -25,19 +26,32 @@ export default async function Home() {
 
   return (
     <Suspense fallback={<AccountStatementSkeleton />}>
-      <AccountStatementContent guardianRut={session.user.rut} guardianId={session.user.id} />
+      <AccountStatementContent
+        guardianRut={session.user.rut}
+        guardianId={session.user.id}
+        tenantId={session.user.tenantId}
+      />
     </Suspense>
   );
 }
 
-async function AccountStatementContent({ guardianRut, guardianId }: {
+async function AccountStatementContent({ guardianRut, guardianId, tenantId }: {
   guardianRut: string;
   guardianId: string;
+  tenantId?: string;
 }) {
   let statement: EdupayStatementResponse | null = null;
 
   try {
-    statement = await getGuardianStatement(guardianRut);
+    const edupayStatement = await getGuardianStatement(guardianRut);
+    statement = await attachPortalReceipts(edupayStatement, { tenantId, guardianId })
+      .catch((error: unknown) => {
+        console.error(
+          "No se pudieron cargar los comprobantes del portal:",
+          error instanceof Error ? error.message : "Error desconocido",
+        );
+        return edupayStatement;
+      });
     const enrollments = statement.students.flatMap((student) => {
       const enrollment = getAdmissionDocumentEnrollment(student);
       return enrollment ? [enrollment.id] : [];

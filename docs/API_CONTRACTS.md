@@ -20,6 +20,30 @@ El registro compara el RUT y el correo ingresados con `GET /api/v1/portal/guardi
 | `concept.name` | Nombre que configuró el colegio, por ejemplo «Matrícula». |
 | `amount`, `paidAmount`, `outstandingAmount` | Importes en CLP y saldo calculado por BL. |
 | `status` | `PAGADO`, `VENCIDO` o `PENDIENTE`. La vista actual muestra `PENDIENTE` como cuota por vencer. |
+| `pricing` | Descuento de la cuota: `listAmount` (monto normal), `discountAmount`, `percent`, `name` (motivo) e `isPromotion`. La clave no viene si no hay descuento o si BL BACK es anterior a su ADR-0035; en ese caso la cuota se muestra sin descuento. |
+| `payments` | Pagos aplicados a la cuota: `id`, `amount`, `method` (`CASH`, `DEBIT`, `CREDIT`, `CHECK`, `TRANSFER` o `WEBPAY`) y `paymentDate`. Una cuota puede tener varios. |
+
+### Descuentos
+
+BL-002 calcula los descuentos y el portal los muestra. `amount` es lo que se debe. `listAmount` es informativo y no entra en ningún total por pagar ni en el cobro de Webpay, que usa `outstandingAmount`.
+
+- Con descuento se muestran el monto normal tachado, el monto a pagar y el motivo con su porcentaje. Si hay un abono, también cuánto se ha abonado.
+- Una cuota `PAGADO` en $0 con `pricing` está cubierta por la promoción o por una beca. Cuenta como al día para el certificado y la matrícula. No es un pago: no tiene casilla ni comprobante y no suma en el historial.
+- El resumen de cada alumno y año cumple: valor normal − descuentos − pagado = total a pagar.
+
+### Historial y respaldos
+
+El historial se arma con `payments`, no con el estado de la cuota.
+
+| Pago | Qué se muestra | Documento |
+|---|---|---|
+| `WEBPAY` con transacción en el portal | «Pagado en el Portal», con orden, código de autorización, últimos 4 dígitos, cuotas de la tarjeta y fecha de `Transaction` | Comprobante de pago |
+| `WEBPAY` sin transacción en el portal | «Webpay» y la fecha | Constancia de pago |
+| Otro medio | «Pagado en el colegio», el medio y la fecha | Constancia de pago |
+
+La constancia aclara que no reemplaza la boleta. El servidor busca la transacción con el `tenantId` y el `guardianId` de la sesión, `status: "AUTHORIZED"` y el ID de la cuota en `edupayPayload`; el navegador no envía esos identificadores. Si más de una transacción calza y la fecha no distingue una sola, no se muestra ninguna.
+
+Un `paymentDate` a las 00:00 UTC es un día registrado por el colegio y se lee en UTC. Con hora, se lee en `America/Santiago`.
 
 El selector muestra los años presentes en los cargos del apoderado. Las cuotas sin datos de año, procedentes de una versión anterior de BL BACK, permanecen visibles en **Todos los años**. El año de los cargos se toma de la matrícula; el vencimiento permanece como dato independiente.
 
