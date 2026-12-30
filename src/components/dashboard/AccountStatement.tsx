@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { enrollmentPaymentState, requiresAdmissionDocuments } from "@/lib/enrollment-2027";
+import { enrollmentPaymentState, is2027EnrollmentFee, requiresAdmissionDocuments } from "@/lib/enrollment-2027";
 
 import {
   ArrowRight,
@@ -13,6 +13,14 @@ import {
   Loader2,
 } from "lucide-react";
 import { formatCurrency, formatDate } from "@/lib/format";
+import {
+  describeCoverage,
+  describeDiscount,
+  getBilledAmount,
+  isCovered,
+  summarizeDiscounts,
+  type DiscountSummary,
+} from "@/lib/pricing";
 import type { EdupayStatementResponse } from "@/lib/edupay";
 import type { Installment, InstallmentStatus, Student } from "@/types/payments";
 
@@ -133,7 +141,7 @@ export function AccountStatement({
   const yearLabel = academicYears.find(([id]) => String(id) === selectedAcademicYear)?.[1];
   const priorYear = academicYears.find(([, label]) => label === "2026");
   const showEnrollment2027 = !yearLabel || yearLabel === "2027";
-  const showCards = pendingCount > 0 || (showEnrollment2027 && statement.students.some(requiresAdmissionDocuments));
+  const showCards = pendingCount > 0 || allInstallments.some(({ pricing }) => pricing) || (showEnrollment2027 && statement.students.some(requiresAdmissionDocuments));
   const hasMultipleStudents = statement.students.length > 1;
   const accountTitle =
     statement.students.length === 1
@@ -248,6 +256,9 @@ function StudentStatementCard({
   const enrollment = student.enrollment2027;
   const newAdmission = showEnrollment2027 && requiresAdmissionDocuments(student);
   const payment = enrollmentPaymentState(student);
+  const enrollmentCovered = student.installments.filter(is2027EnrollmentFee).some(isCovered);
+  const discountSummaries = summarizeDiscounts(student.installments);
+  const isUpToDate = payableInstallments.length === 0;
 
   return (
     <article id={showEnrollment2027 && enrollment ? `matricula-${enrollment.id}` : undefined}
@@ -277,7 +288,7 @@ function StudentStatementCard({
           <div className="space-y-1">
             <p className="font-extrabold text-tenant-primary">Ingreso al colegio en 2027</p>
             <p className="text-slate-700">
-              {payment === "paid" ? "Matrícula pagada. Puedes volver a los documentos."
+              {payment === "paid" ? `Matrícula ${enrollmentCovered ? "cubierta" : "pagada"}. Puedes volver a los documentos.`
                 : student.enrollmentDocumentsComplete ? "Documentos listos."
                   : "Completa la ficha y descarga los documentos para continuar al pago."}
             </p>
@@ -298,7 +309,7 @@ function StudentStatementCard({
         </div>
       )}
 
-      {student.installments.length === 0 || payableInstallments.length === 0 ? (
+      {isUpToDate && (
         <div className="flex items-center gap-3 px-5 py-8">
           <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-600">
             <CheckCircle className="h-6 w-6" aria-hidden />
@@ -306,11 +317,15 @@ function StudentStatementCard({
           <p className="text-sm font-semibold text-slate-700 sm:text-base">
             {newAdmission && payment === "awaiting-charge"
               ? "El cargo de matrícula aparecerá cuando el colegio lo emita."
-              : newAdmission && payment === "paid" ? "Matrícula 2027 pagada."
+              : newAdmission && payment === "paid" ? `Matrícula 2027 ${enrollmentCovered ? "cubierta" : "pagada"}.`
               : "¡Todo al día! No hay deudas pendientes para este alumno"}
           </p>
         </div>
-      ) : (
+      )}
+      {discountSummaries.map((summary) => (
+        <DiscountBreakdown key={summary.yearLabel ?? "sin-año"} summary={summary} />
+      ))}
+      {(!isUpToDate || discountSummaries.length > 0) && (
         <div className="overflow-x-auto">
           <div className="hidden min-w-[760px] grid-cols-[56px_1fr_150px_130px_140px] border-b border-slate-100 bg-white px-4 py-3 text-xs font-bold uppercase tracking-[0.1em] text-slate-500 xl:grid">
             <span />
@@ -347,28 +362,36 @@ function InstallmentRow({
   onToggleInstallment: (installment: Installment) => void;
 }) {
   const isPaid = installment.status === "PAGADO";
+  const covered = isCovered(installment);
+  // Una cuota cubierta no tiene casilla, así que no necesita etiqueta.
+  const Row = covered ? "div" : "label";
 
   return (
-    <label
+    <Row
       className={`block border-b border-slate-100 px-4 py-4 transition last:border-none xl:grid xl:min-w-[760px] xl:grid-cols-[56px_1fr_150px_130px_140px] xl:items-center xl:gap-3 ${
-        isPaid
-          ? "cursor-not-allowed bg-slate-50 opacity-60"
-          : "cursor-pointer bg-white hover:bg-[#fffdf7]"
+        covered
+          ? "bg-slate-50"
+          : isPaid
+            ? `cursor-not-allowed bg-slate-50 ${installment.pricing ? "" : "opacity-60"}`
+            : "cursor-pointer bg-white hover:bg-[#fffdf7]"
       }`}
     >
       <span className="hidden items-center xl:flex">
-        <InstallmentCheckbox
-          installment={installment}
-          isSelected={isSelected}
-          isCreatingTransaction={isCreatingTransaction}
-          onToggleInstallment={onToggleInstallment}
-        />
+        {!covered && (
+          <InstallmentCheckbox
+            installment={installment}
+            isSelected={isSelected}
+            isCreatingTransaction={isCreatingTransaction}
+            onToggleInstallment={onToggleInstallment}
+          />
+        )}
       </span>
       <span className="hidden xl:block">
         <span className="block font-bold text-slate-950">
           {installment.concept ?? "Cuota escolar"}
         </span>
         <span className="text-sm text-slate-600">{installment.academicYear ? `Año académico ${installment.academicYear.label}` : installment.month}</span>
+        <PricingNote installment={installment} />
       </span>
       <span className="hidden text-sm font-medium text-slate-600 xl:block">
         {formatDate(installment.dueDate)}
@@ -376,29 +399,33 @@ function InstallmentRow({
       <span className="hidden xl:block">
         {installment.paymentBlock ? (
           <span className="text-sm font-semibold text-amber-900">{installment.paymentBlock}</span>
-        ) : <StatusBadge status={installment.status} />}
+        ) : <StatusBadge status={installment.status} covered={covered} />}
       </span>
       <span className="hidden text-left text-base font-black text-slate-950 xl:block xl:text-right">
+        <ListAmount installment={installment} />
         {formatCurrency(installment.amount)}
       </span>
 
       <span className="xl:hidden">
         <span className="flex items-start gap-3">
-          <InstallmentCheckbox
-            installment={installment}
-            isSelected={isSelected}
-            isCreatingTransaction={isCreatingTransaction}
-            onToggleInstallment={onToggleInstallment}
-            mobile
-          />
+          {!covered && (
+            <InstallmentCheckbox
+              installment={installment}
+              isSelected={isSelected}
+              isCreatingTransaction={isCreatingTransaction}
+              onToggleInstallment={onToggleInstallment}
+              mobile
+            />
+          )}
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center justify-between gap-2">
               <span className="min-w-0 font-black text-slate-950">
                 {installment.concept ?? "Cuota escolar"}
               </span>
-              {!installment.paymentBlock && <StatusBadge status={installment.status} />}
+              {!installment.paymentBlock && <StatusBadge status={installment.status} covered={covered} />}
             </span>
             {installment.academicYear ? <span className="mt-1 block text-xs text-slate-600">Año académico {installment.academicYear.label}</span> : null}
+            <PricingNote installment={installment} />
             {installment.paymentBlock && (
               <span className="mt-1 block text-sm font-semibold text-amber-900">{installment.paymentBlock}</span>
             )}
@@ -416,6 +443,7 @@ function InstallmentRow({
                   Monto
                 </span>
                 <span className="font-black text-slate-950">
+                  <ListAmount installment={installment} />
                   {formatCurrency(installment.amount)}
                 </span>
               </span>
@@ -423,7 +451,67 @@ function InstallmentRow({
           </span>
         </span>
       </span>
-    </label>
+    </Row>
+  );
+}
+
+function ListAmount({ installment: { pricing } }: { installment: Installment }) {
+  if (!pricing) return null;
+  const listAmount = formatCurrency(pricing.listAmount);
+
+  return (
+    <span className="relative block text-sm font-semibold text-slate-600">
+      <span className="sr-only">Valor normal {listAmount}</span>
+      <s aria-hidden>{listAmount}</s>
+    </span>
+  );
+}
+
+function PricingNote({ installment }: { installment: Installment }) {
+  const { pricing, paidAmount = 0, status } = installment;
+  if (!pricing) return null;
+
+  return (
+    <span className="mt-1 block text-sm font-semibold text-emerald-800">
+      {isCovered(installment) ? describeCoverage(pricing) : describeDiscount(pricing)}
+      {status !== "PAGADO" && paidAmount > 0 && (
+        <span className="block text-slate-700">
+          Abonado {formatCurrency(paidAmount)} de {formatCurrency(getBilledAmount(installment))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+function DiscountBreakdown({ summary }: { summary: DiscountSummary }) {
+  const title = summary.yearLabel ? `Descuentos ${summary.yearLabel}` : "Descuentos";
+  const rows: Array<{ label: string; value: string; className?: string }> = [
+    { label: "Valor normal", value: formatCurrency(summary.listAmount) },
+    ...summary.discounts.map(({ name, amount }) => ({
+      label: name, value: `−${formatCurrency(amount)}`, className: "text-emerald-800",
+    })),
+    ...(summary.paidAmount > 0 ? [
+      { label: "Total con descuentos", value: formatCurrency(summary.billedAmount) },
+      { label: "Pagado", value: `−${formatCurrency(summary.paidAmount)}` },
+    ] : []),
+  ];
+
+  return (
+    <section aria-label={title} className="border-b border-slate-200 px-5 py-4">
+      <h3 className="text-sm font-black text-tenant-primary">{title}</h3>
+      <dl className="mt-2 max-w-md space-y-1.5 text-sm text-slate-700">
+        {rows.map(({ label, value, className = "" }) => (
+          <div key={label} className={`flex justify-between gap-4 ${className}`}>
+            <dt>{label}</dt>
+            <dd className="shrink-0 font-bold tabular-nums">{value}</dd>
+          </div>
+        ))}
+        <div className="flex justify-between gap-4 border-t border-slate-200 pt-1.5 font-black text-slate-950">
+          <dt>Total a pagar</dt>
+          <dd className="shrink-0 tabular-nums">{formatCurrency(summary.outstandingAmount)}</dd>
+        </div>
+      </dl>
+    </section>
   );
 }
 
@@ -495,7 +583,7 @@ function EmptyDebtState({ yearLabel, onShowPaymentHistory }: { yearLabel?: strin
   );
 }
 
-function StatusBadge({ status }: { status: InstallmentStatus }) {
+function StatusBadge({ status, covered = false }: { status: InstallmentStatus; covered?: boolean }) {
   const current = statusCopy[status];
 
   return (
@@ -503,7 +591,7 @@ function StatusBadge({ status }: { status: InstallmentStatus }) {
       className={`inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full px-3 py-1 text-xs font-bold ${current.className}`}
     >
       <span className={`h-2 w-2 rounded-full ${current.dotClassName}`} />
-      {current.label}
+      {covered ? "CUBIERTA" : current.label}
     </span>
   );
 }

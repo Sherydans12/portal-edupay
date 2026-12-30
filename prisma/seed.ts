@@ -94,8 +94,47 @@ async function main() {
 
   console.log(`✅ Apoderado 2: ${guardian2.rut} / contraseña: test456`);
 
+  // Apoderado 3 – Carolina Rojas (2 alumnos con descuentos 2027)
+  const guardian3 = await prisma.guardianUser.upsert({
+    where: {
+      tenantId_rut: { tenantId: tenant.id, rut: "22.222.222-2" },
+    },
+    update: {},
+    create: {
+      tenantId: tenant.id,
+      rut: "22.222.222-2",
+      email: "carolina.rojas@example.com",
+      passwordHash: hash1,
+    },
+  });
+
+  console.log(`✅ Apoderado 3: ${guardian3.rut} / contraseña: demo123`);
+
   // ── 4. Transacciones de ejemplo ────────────────────────────────
+  // Los ID numéricos corresponden a las cuotas de `EDUPAY_USE_DEMO_DATA`.
   const transactions = [
+    {
+      tenantId: tenant.id,
+      guardianId: guardian3.id,
+      buyOrder: "OC-26121801",
+      amount: 240000,
+      status: "AUTHORIZED",
+      authorizationCode: "QA7311",
+      cardLastFour: "6623",
+      installmentsNumber: 3,
+      transactionDate: new Date("2026-12-19T01:40:00.000Z"),
+      edupayPayload: [311],
+      receiptItems: [
+        {
+          installmentId: 311,
+          studentName: "Diego Rojas",
+          concept: "Matrícula 2027",
+          month: "Diciembre 2026",
+          amount: 240000,
+        },
+      ],
+      edupaySynced: true,
+    },
     {
       tenantId: tenant.id,
       guardianId: guardian1.id,
@@ -103,7 +142,8 @@ async function main() {
       amount: 162000,
       status: "AUTHORIZED",
       authorizationCode: "AUTH-349821",
-      edupayPayload: { installmentIds: ["mar-mar"] },
+      edupayPayload: [101],
+      transactionDate: new Date("2026-03-07T15:30:00.000Z"),
       edupaySynced: true,
     },
     {
@@ -123,7 +163,8 @@ async function main() {
       amount: 138000,
       status: "AUTHORIZED",
       authorizationCode: "AUTH-840221",
-      edupayPayload: { installmentIds: ["tom-mar"] },
+      edupayPayload: [104],
+      transactionDate: new Date("2026-03-09T15:30:00.000Z"),
       edupaySynced: true,
     },
     {
@@ -153,7 +194,8 @@ async function main() {
       amount: 125000,
       status: "AUTHORIZED",
       authorizationCode: "AUTH-112233",
-      edupayPayload: { installmentIds: ["val-mar"] },
+      edupayPayload: [201],
+      transactionDate: new Date("2026-03-08T15:30:00.000Z"),
       edupaySynced: true,
     },
     {
@@ -163,7 +205,8 @@ async function main() {
       amount: 125000,
       status: "AUTHORIZED",
       authorizationCode: "AUTH-445566",
-      edupayPayload: { installmentIds: ["val-abr"] },
+      edupayPayload: [202],
+      transactionDate: new Date("2026-04-07T15:30:00.000Z"),
       edupaySynced: true,
     },
     {
@@ -173,7 +216,8 @@ async function main() {
       amount: 125000,
       status: "AUTHORIZED",
       authorizationCode: "AUTH-778899",
-      edupayPayload: { installmentIds: ["val-may"] },
+      edupayPayload: [203],
+      transactionDate: new Date("2026-05-08T15:30:00.000Z"),
       edupaySynced: true,
     },
     {
@@ -191,7 +235,7 @@ async function main() {
   for (const tx of transactions) {
     await prisma.transaction.upsert({
       where: { buyOrder: tx.buyOrder },
-      update: {},
+      update: { edupayPayload: tx.edupayPayload },
       create: tx,
     });
   }
@@ -205,6 +249,8 @@ async function main() {
   console.log("    └─ Alumnos: Martina Fuentes (3°Medio) y Tomás Fuentes (5°Básico)");
   console.log("  Usuario 2: RUT 11.111.111-1 / Contraseña: test456");
   console.log("    └─ Alumno:  Valentina Sánchez (1°Básico) — al día en pagos");
+  console.log("  Usuario 3: RUT 22.222.222-2 / Contraseña: demo123");
+  console.log("    └─ Alumnos: Sofía Rojas (4°Básico A) y Diego Rojas (2°Básico A) — con descuentos 2027");
   console.log("─────────────────────────────────────────────\n");
 }
 
